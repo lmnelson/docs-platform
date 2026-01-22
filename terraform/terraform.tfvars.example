@@ -1,0 +1,28 @@
+# AWS Configuration
+aws_region = "us-east-1"
+
+# Project Configuration
+project_name = "docs-platform"
+environment  = "prod"
+
+# Domain Configuration
+domain_name    = "yourdomain.com"
+docs_subdomain = "docs"
+
+# Database Configuration
+db_instance_class    = "db.t3.micro"
+db_allocated_storage = 20
+db_name              = "docs_platform"
+db_username          = "admin"
+
+# Authentication
+nextauth_secret = "your-nextauth-secret-here"
+
+# OAuth Providers (optional)
+github_client_id     = ""
+github_client_secret = ""
+google_client_id     = ""
+google_client_secret = ""
+
+# AI Configuration
+bedrock_model_id = "anthropic.claude-3-5-sonnet-20241022-v2:0"
