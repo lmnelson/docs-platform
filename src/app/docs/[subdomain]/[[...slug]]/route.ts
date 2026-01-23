@@ -33,7 +33,10 @@ export async function GET(
       const firstPage = blobs.find((b) => b.pathname.endsWith(".html") && !b.pathname.endsWith("index.html"))
       if (firstPage) {
         const pageName = firstPage.pathname.replace(prefix, "").replace(".html", "")
-        return NextResponse.redirect(new URL(`/docs/${subdomain}/${pageName}`, request.url))
+        const redirectUrl = new URL(`/docs/${subdomain}/${pageName}`, request.url)
+        return NextResponse.redirect(redirectUrl, {
+          headers: { "Cache-Control": "no-cache, no-store, must-revalidate" },
+        })
       }
     }
 

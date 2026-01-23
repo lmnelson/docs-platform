@@ -59,7 +59,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      url,
+      url: getSiteUrl(config.subdomain),
       publishedAt: publishedAt.toISOString(),
       pageCount: files.size - 1, // Exclude index.html redirect
     })
