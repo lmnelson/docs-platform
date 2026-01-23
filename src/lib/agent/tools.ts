@@ -236,8 +236,144 @@ export const designTools: ToolDefinition[] = [
   },
 ]
 
+export const siteBuilderTools: ToolDefinition[] = [
+  {
+    name: "site_list_components",
+    description: "List all available shadcn/ui components that can be used to build pages. Returns component names, descriptions, and usage examples.",
+    input_schema: {
+      type: "object",
+      properties: {
+        category: {
+          type: "string",
+          description: "Filter by category: 'layout', 'display', 'input', 'feedback', 'navigation'. Omit to list all.",
+        },
+      },
+    },
+  },
+  {
+    name: "site_list_sections",
+    description: "List available pre-built section templates (hero, features, pricing, FAQ, etc.) that can be customized.",
+    input_schema: {
+      type: "object",
+      properties: {},
+    },
+  },
+  {
+    name: "site_create_template",
+    description: "Create a custom page template or section using shadcn/ui components. Generate React/JSX code with Tailwind CSS styling.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: {
+          type: "string",
+          description: "Template name (e.g., 'landing-page', 'docs-layout')",
+        },
+        type: {
+          type: "string",
+          description: "Template type: 'LAYOUT' (full page), 'SECTION' (reusable section), or 'COMPONENT' (UI component)",
+        },
+        description: {
+          type: "string",
+          description: "Description of the template's purpose",
+        },
+        code: {
+          type: "string",
+          description: "The JSX/React code for the template using shadcn/ui components and Tailwind CSS",
+        },
+        props: {
+          type: "object",
+          description: "Props schema defining dynamic data the template accepts",
+        },
+      },
+      required: ["name", "type", "code"],
+    },
+  },
+  {
+    name: "site_list_templates",
+    description: "List all custom templates created for this site.",
+    input_schema: {
+      type: "object",
+      properties: {
+        type: {
+          type: "string",
+          description: "Filter by type: 'LAYOUT', 'SECTION', 'COMPONENT'. Omit to list all.",
+        },
+      },
+    },
+  },
+  {
+    name: "site_get_template",
+    description: "Get the full code and details of a specific template.",
+    input_schema: {
+      type: "object",
+      properties: {
+        template_id: {
+          type: "string",
+          description: "The template ID to retrieve",
+        },
+      },
+      required: ["template_id"],
+    },
+  },
+  {
+    name: "site_update_template",
+    description: "Update an existing template's code or properties.",
+    input_schema: {
+      type: "object",
+      properties: {
+        template_id: {
+          type: "string",
+          description: "The template ID to update",
+        },
+        code: {
+          type: "string",
+          description: "Updated JSX/React code",
+        },
+        description: {
+          type: "string",
+          description: "Updated description",
+        },
+        props: {
+          type: "object",
+          description: "Updated props schema",
+        },
+      },
+      required: ["template_id"],
+    },
+  },
+  {
+    name: "site_activate_template",
+    description: "Set a template as the active layout for the site. Only one layout can be active at a time.",
+    input_schema: {
+      type: "object",
+      properties: {
+        template_id: {
+          type: "string",
+          description: "The template ID to activate",
+        },
+      },
+      required: ["template_id"],
+    },
+  },
+  {
+    name: "site_delete_template",
+    description: "Delete a custom template.",
+    input_schema: {
+      type: "object",
+      properties: {
+        template_id: {
+          type: "string",
+          description: "The template ID to delete",
+        },
+      },
+      required: ["template_id"],
+    },
+  },
+]
+
 export const allTools: ToolDefinition[] = [
   ...figmaTools,
   ...documentTools,
   ...designTools,
+  ...siteBuilderTools,
 ]

@@ -4,6 +4,7 @@ import { db } from "@/lib/db"
 import { decrypt, encrypt } from "@/lib/mcp/secrets"
 import { refreshAccessToken, isTokenExpired } from "@/lib/oauth/figma"
 import type { ThemeConfig } from "@/lib/theme/types"
+import { shadcnComponents, sectionTemplates, getComponentsByCategory } from "@/lib/site-builder/components"
 
 interface ToolResult {
   success: boolean
@@ -564,6 +565,259 @@ async function designUpdateTheme(
   }
 }
 
+// Site Builder tool implementations
+function siteListComponents(args: { category?: string }): ToolResult {
+  const category = args.category as "layout" | "display" | "input" | "feedback" | "navigation" | undefined
+
+  const components = category
+    ? getComponentsByCategory(category)
+    : shadcnComponents
+
+  return {
+    success: true,
+    result: {
+      components: components.map(c => ({
+        name: c.name,
+        description: c.description,
+        category: c.category,
+        example: c.example,
+      })),
+      message: `Found ${components.length} components${category ? ` in category '${category}'` : ''}. Use these in your site_create_template code.`,
+    },
+  }
+}
+
+function siteListSections(): ToolResult {
+  return {
+    success: true,
+    result: {
+      sections: sectionTemplates.map(s => ({
+        name: s.name,
+        description: s.description,
+        example: s.example,
+      })),
+      message: `Found ${sectionTemplates.length} section templates. You can use these as starting points or create custom sections.`,
+    },
+  }
+}
+
+async function siteCreateTemplate(
+  ctx: ExecutorContext,
+  args: {
+    name: string
+    type: "LAYOUT" | "SECTION" | "COMPONENT"
+    description?: string
+    code: string
+    props?: Record<string, unknown>
+  }
+): Promise<ToolResult> {
+  try {
+    const slug = args.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "")
+
+    const template = await db.siteTemplate.create({
+      data: {
+        name: args.name,
+        slug,
+        description: args.description,
+        type: args.type,
+        code: args.code,
+        props: args.props || {},
+        teamId: ctx.teamId,
+      },
+    })
+
+    return {
+      success: true,
+      result: {
+        id: template.id,
+        name: template.name,
+        slug: template.slug,
+        type: template.type,
+        message: `Created template '${template.name}'. Use site_activate_template to make it the active layout.`,
+      },
+    }
+  } catch (error) {
+    return { success: false, error: String(error) }
+  }
+}
+
+async function siteListTemplates(
+  ctx: ExecutorContext,
+  args: { type?: "LAYOUT" | "SECTION" | "COMPONENT" }
+): Promise<ToolResult> {
+  try {
+    const templates = await db.siteTemplate.findMany({
+      where: {
+        teamId: ctx.teamId,
+        ...(args.type ? { type: args.type } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        type: true,
+        description: true,
+        isActive: true,
+        createdAt: true,
+      },
+    })
+
+    return {
+      success: true,
+      result: {
+        templates,
+        message: `Found ${templates.length} templates.`,
+      },
+    }
+  } catch (error) {
+    return { success: false, error: String(error) }
+  }
+}
+
+async function siteGetTemplate(
+  ctx: ExecutorContext,
+  args: { template_id: string }
+): Promise<ToolResult> {
+  try {
+    const template = await db.siteTemplate.findFirst({
+      where: {
+        id: args.template_id,
+        teamId: ctx.teamId,
+      },
+    })
+
+    if (!template) {
+      return { success: false, error: "Template not found" }
+    }
+
+    return {
+      success: true,
+      result: {
+        id: template.id,
+        name: template.name,
+        slug: template.slug,
+        type: template.type,
+        description: template.description,
+        code: template.code,
+        props: template.props,
+        isActive: template.isActive,
+      },
+    }
+  } catch (error) {
+    return { success: false, error: String(error) }
+  }
+}
+
+async function siteUpdateTemplate(
+  ctx: ExecutorContext,
+  args: {
+    template_id: string
+    code?: string
+    description?: string
+    props?: Record<string, unknown>
+  }
+): Promise<ToolResult> {
+  try {
+    const template = await db.siteTemplate.updateMany({
+      where: {
+        id: args.template_id,
+        teamId: ctx.teamId,
+      },
+      data: {
+        ...(args.code ? { code: args.code } : {}),
+        ...(args.description ? { description: args.description } : {}),
+        ...(args.props ? { props: args.props } : {}),
+      },
+    })
+
+    if (template.count === 0) {
+      return { success: false, error: "Template not found" }
+    }
+
+    return {
+      success: true,
+      result: { id: args.template_id, updated: true },
+    }
+  } catch (error) {
+    return { success: false, error: String(error) }
+  }
+}
+
+async function siteActivateTemplate(
+  ctx: ExecutorContext,
+  args: { template_id: string }
+): Promise<ToolResult> {
+  try {
+    // First, get the template to check it's a LAYOUT
+    const template = await db.siteTemplate.findFirst({
+      where: {
+        id: args.template_id,
+        teamId: ctx.teamId,
+      },
+    })
+
+    if (!template) {
+      return { success: false, error: "Template not found" }
+    }
+
+    if (template.type !== "LAYOUT") {
+      return { success: false, error: "Only LAYOUT templates can be activated. Sections and components are used within layouts." }
+    }
+
+    // Deactivate all other layouts
+    await db.siteTemplate.updateMany({
+      where: {
+        teamId: ctx.teamId,
+        type: "LAYOUT",
+      },
+      data: { isActive: false },
+    })
+
+    // Activate this one
+    await db.siteTemplate.update({
+      where: { id: args.template_id },
+      data: { isActive: true },
+    })
+
+    return {
+      success: true,
+      result: {
+        id: args.template_id,
+        activated: true,
+        message: `Template '${template.name}' is now the active layout. Publish the site to see changes.`,
+      },
+    }
+  } catch (error) {
+    return { success: false, error: String(error) }
+  }
+}
+
+async function siteDeleteTemplate(
+  ctx: ExecutorContext,
+  args: { template_id: string }
+): Promise<ToolResult> {
+  try {
+    const result = await db.siteTemplate.deleteMany({
+      where: {
+        id: args.template_id,
+        teamId: ctx.teamId,
+      },
+    })
+
+    if (result.count === 0) {
+      return { success: false, error: "Template not found" }
+    }
+
+    return { success: true, result: { deleted: true } }
+  } catch (error) {
+    return { success: false, error: String(error) }
+  }
+}
+
 // Main executor
 export async function executeTool(
   toolName: string,
@@ -602,6 +856,35 @@ export async function executeTool(
       return designGetTheme(ctx)
     case "design_update_theme":
       return designUpdateTheme(ctx, args as { theme: Partial<ThemeConfig> })
+
+    // Site Builder tools
+    case "site_list_components":
+      return siteListComponents(args as { category?: string })
+    case "site_list_sections":
+      return siteListSections()
+    case "site_create_template":
+      return siteCreateTemplate(ctx, args as {
+        name: string
+        type: "LAYOUT" | "SECTION" | "COMPONENT"
+        description?: string
+        code: string
+        props?: Record<string, unknown>
+      })
+    case "site_list_templates":
+      return siteListTemplates(ctx, args as { type?: "LAYOUT" | "SECTION" | "COMPONENT" })
+    case "site_get_template":
+      return siteGetTemplate(ctx, args as { template_id: string })
+    case "site_update_template":
+      return siteUpdateTemplate(ctx, args as {
+        template_id: string
+        code?: string
+        description?: string
+        props?: Record<string, unknown>
+      })
+    case "site_activate_template":
+      return siteActivateTemplate(ctx, args as { template_id: string })
+    case "site_delete_template":
+      return siteDeleteTemplate(ctx, args as { template_id: string })
 
     default:
       return { success: false, error: `Unknown tool: ${toolName}` }

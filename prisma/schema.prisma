@@ -35,6 +35,7 @@ model Team {
   integrations  Integration[]
   site          Site?
   agentSessions AgentSession[]
+  templates     SiteTemplate[]
 }
 
 model TeamMember {
@@ -161,4 +162,30 @@ model AgentSession {
   team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
 
   @@index([teamId])
+}
+
+model SiteTemplate {
+  id          String       @id @default(cuid())
+  name        String
+  slug        String
+  description String?
+  type        TemplateType
+  code        String       @db.Text // JSX/React component code
+  styles      String?      @db.Text // Additional CSS/Tailwind
+  props       Json?        // Props schema for dynamic data
+  isActive    Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  teamId String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, slug])
+  @@index([teamId])
+}
+
+enum TemplateType {
+  LAYOUT      // Full page layout
+  SECTION     // Reusable section (hero, features, etc.)
+  COMPONENT   // UI component (card, button variant, etc.)
 }
