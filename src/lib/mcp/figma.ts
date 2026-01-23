@@ -1,6 +1,7 @@
 import { db } from "@/lib/db"
-import { decrypt } from "./secrets"
+import { decrypt, encrypt } from "./secrets"
 import { MCPClient, withMCPClient } from "./client"
+import { refreshAccessToken, isTokenExpired } from "@/lib/oauth/figma"
 
 export interface FigmaFile {
   key: string
@@ -31,6 +32,14 @@ export interface FigmaDesignSpecs {
   }>
 }
 
+interface FigmaOAuthConfig {
+  encryptedAccessToken?: string
+  encryptedRefreshToken?: string
+  expiresAt?: number
+  // Legacy field for backwards compatibility
+  encryptedToken?: string
+}
+
 async function getFigmaAccessToken(teamId: string): Promise<string | null> {
   const integration = await db.integration.findUnique({
     where: {
@@ -43,10 +52,47 @@ async function getFigmaAccessToken(teamId: string): Promise<string | null> {
 
   if (!integration) return null
 
-  const config = integration.config as { encryptedToken?: string }
-  if (!config.encryptedToken) return null
+  const config = integration.config as FigmaOAuthConfig
 
-  return decrypt(config.encryptedToken)
+  // Check for OAuth tokens first
+  if (config.encryptedAccessToken && config.encryptedRefreshToken) {
+    const accessToken = decrypt(config.encryptedAccessToken)
+    const refreshToken = decrypt(config.encryptedRefreshToken)
+    const expiresAt = config.expiresAt || 0
+
+    // If token is expired, refresh it
+    if (isTokenExpired(expiresAt)) {
+      try {
+        const newTokens = await refreshAccessToken(refreshToken)
+
+        // Update the database with new tokens
+        await db.integration.update({
+          where: { id: integration.id },
+          data: {
+            config: {
+              encryptedAccessToken: encrypt(newTokens.accessToken),
+              encryptedRefreshToken: encrypt(newTokens.refreshToken),
+              expiresAt: newTokens.expiresAt,
+            },
+          },
+        })
+
+        return newTokens.accessToken
+      } catch (error) {
+        console.error("Failed to refresh Figma token:", error)
+        return null
+      }
+    }
+
+    return accessToken
+  }
+
+  // Fallback to legacy personal access token
+  if (config.encryptedToken) {
+    return decrypt(config.encryptedToken)
+  }
+
+  return null
 }
 
 export async function getFigmaClient(teamId: string): Promise<MCPClient | null> {

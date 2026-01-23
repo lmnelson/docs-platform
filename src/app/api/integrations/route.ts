@@ -14,46 +14,28 @@ export async function GET(request: Request) {
     const teamSlug = searchParams.get("teamSlug")
 
     if (!teamSlug) {
-      return NextResponse.json(
-        { error: "Team slug is required" },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: "Team slug is required" }, { status: 400 })
     }
 
-    // Verify user is a member of the team
     const team = await db.team.findFirst({
       where: {
         slug: teamSlug,
-        members: {
-          some: { userId: session.user.id },
-        },
+        members: { some: { userId: session.user.id } },
       },
+      include: { integrations: true },
     })
 
     if (!team) {
       return NextResponse.json({ error: "Team not found" }, { status: 404 })
     }
 
-    const integrations = await db.integration.findMany({
-      where: { teamId: team.id },
-    })
+    const integrations = [
+      { type: "FIGMA", connected: team.integrations.some((i) => i.type === "FIGMA") },
+    ]
 
-    // Return integrations with config info but without sensitive tokens
-    return NextResponse.json(
-      integrations.map((integration) => ({
-        id: integration.id,
-        type: integration.type,
-        config: {
-          connected: true,
-          lastSync: (integration.config as Record<string, unknown>).lastSync,
-        },
-      }))
-    )
+    return NextResponse.json({ integrations })
   } catch (error) {
-    console.error("Error fetching integrations:", error)
-    return NextResponse.json(
-      { error: "Something went wrong" },
-      { status: 500 }
-    )
+    console.error("Error getting integrations:", error)
+    return NextResponse.json({ error: "Something went wrong" }, { status: 500 })
   }
 }
