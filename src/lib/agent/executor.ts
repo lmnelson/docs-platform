@@ -68,7 +68,7 @@ async function getFigmaAccessToken(teamId: string): Promise<string | null> {
 // Figma tool implementations
 async function figmaListFiles(
   ctx: ExecutorContext,
-  args: { project_id?: string }
+  args: { project_id: string }
 ): Promise<ToolResult> {
   const token = await getFigmaAccessToken(ctx.teamId)
   if (!token) {
@@ -76,12 +76,15 @@ async function figmaListFiles(
   }
 
   try {
-    // Get user's recent files
-    const response = await fetch("https://api.figma.com/v1/me/files?page_size=20", {
-      headers: { Authorization: `Bearer ${token}` },
-    })
+    const response = await fetch(
+      `https://api.figma.com/v1/projects/${args.project_id}/files`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    )
 
     if (!response.ok) {
+      if (response.status === 404) {
+        return { success: false, error: "Project not found. Ask the user for a Figma file URL instead." }
+      }
       return { success: false, error: `Figma API error: ${response.status}` }
     }
 
@@ -96,6 +99,23 @@ async function figmaListFiles(
     }
   } catch (error) {
     return { success: false, error: String(error) }
+  }
+}
+
+function figmaExtractFileKey(args: { url: string }): ToolResult {
+  const match = args.url.match(/figma\.com\/(design|file)\/([a-zA-Z0-9]+)/)
+  if (match) {
+    return {
+      success: true,
+      result: {
+        fileKey: match[2],
+        message: `Extracted file key: ${match[2]}. You can now use figma_get_file, figma_get_variables, or figma_get_styles with this key.`,
+      },
+    }
+  }
+  return {
+    success: false,
+    error: "Could not extract file key from URL. Expected format: figma.com/design/FILEKEY/... or figma.com/file/FILEKEY/...",
   }
 }
 
@@ -451,7 +471,9 @@ export async function executeTool(
   switch (toolName) {
     // Figma tools
     case "figma_list_files":
-      return figmaListFiles(ctx, args as { project_id?: string })
+      return figmaListFiles(ctx, args as { project_id: string })
+    case "figma_extract_file_key":
+      return figmaExtractFileKey(args as { url: string })
     case "figma_get_file":
       return figmaGetFile(ctx, args as { file_key: string })
     case "figma_get_variables":

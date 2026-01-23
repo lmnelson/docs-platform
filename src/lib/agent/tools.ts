@@ -13,15 +13,30 @@ export interface ToolDefinition {
 export const figmaTools: ToolDefinition[] = [
   {
     name: "figma_list_files",
-    description: "List recent Figma files accessible to the team. Use this to discover what design files are available.",
+    description: "List Figma files in a specific project. Requires a project_id. If you don't have a project_id, ask the user for a Figma file URL instead and use figma_get_file with the file key.",
     input_schema: {
       type: "object",
       properties: {
         project_id: {
           type: "string",
-          description: "Optional project ID to filter files",
+          description: "The Figma project ID (required)",
         },
       },
+      required: ["project_id"],
+    },
+  },
+  {
+    name: "figma_extract_file_key",
+    description: "Extract a file key from a Figma URL. Use this when the user provides a Figma URL like 'https://www.figma.com/design/abc123/...' or 'https://www.figma.com/file/abc123/...'",
+    input_schema: {
+      type: "object",
+      properties: {
+        url: {
+          type: "string",
+          description: "The Figma URL to extract the file key from",
+        },
+      },
+      required: ["url"],
     },
   },
   {
