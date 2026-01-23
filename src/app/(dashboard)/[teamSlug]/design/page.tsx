@@ -560,10 +560,10 @@ function DesignPageContent({ teamSlug }: { teamSlug: string }) {
             </div>
           )}
 
-          <div className="flex items-end gap-2 bg-background border rounded-lg shadow-lg p-2">
+          <div className="flex items-start gap-2 bg-background border rounded-lg shadow-lg p-2">
             {/* Provider Select */}
             {availableProviders.length > 0 && (
-              <div className="relative mb-1">
+              <div className="relative mt-1">
                 <button
                   onClick={() => setShowProviderMenu(!showProviderMenu)}
                   className="flex items-center gap-1 px-2 py-1.5 text-sm border rounded-md hover:bg-muted transition-colors"
@@ -604,7 +604,7 @@ function DesignPageContent({ teamSlug }: { teamSlug: string }) {
               <button
                 onClick={() => setShowTokensPanel(!showTokensPanel)}
                 className={cn(
-                  "flex items-center px-2 py-1 rounded hover:bg-muted transition-colors mb-1",
+                  "flex items-center px-2 py-1 rounded hover:bg-muted transition-colors mt-1",
                   figmaTokens && "bg-muted"
                 )}
                 title={figmaTokens ? "Figma tokens loaded - click to manage" : "Load Figma tokens"}
@@ -647,7 +647,7 @@ function DesignPageContent({ teamSlug }: { teamSlug: string }) {
               size="sm"
               onClick={handleDesignSubmit}
               disabled={isGenerating || !designPrompt.trim() || availableProviders.length === 0}
-              className="mb-1"
+              className="mt-1"
             >
               {isGenerating ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

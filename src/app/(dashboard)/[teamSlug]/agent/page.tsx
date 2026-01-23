@@ -302,7 +302,7 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
 
         {/* AI Input Bar - Fixed at bottom center */}
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2">
-          <div className="flex items-end gap-2 bg-background border rounded-lg shadow-lg p-2">
+          <div className="flex items-start gap-2 bg-background border rounded-lg shadow-lg p-2">
             <textarea
               ref={textareaRef}
               value={prompt}
@@ -321,7 +321,7 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
               size="sm"
               onClick={handleSubmit}
               disabled={isRunning || !prompt.trim()}
-              className="mb-1"
+              className="mt-1"
             >
               {isRunning ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
