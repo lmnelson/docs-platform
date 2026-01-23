@@ -139,8 +139,8 @@ export async function generateStaticSite(teamId: string): Promise<GeneratedSite>
 
   const files = new Map<string, string>()
   const pageTree = buildPageTree(team.pages)
-  // Use root-relative paths for subdomain routing
-  const basePath = "/"
+  // Use path-based routing
+  const basePath = `/docs/${team.subdomain}/`
 
   // Generate HTML for each page
   for (const page of team.pages) {
