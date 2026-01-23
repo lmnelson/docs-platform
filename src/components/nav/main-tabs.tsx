@@ -2,14 +2,14 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { LayoutDashboard, FileText, Palette, Bot } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const tabs = [
-  { name: "Dashboard", href: "" },
-  { name: "Write", href: "/write" },
-  { name: "Design", href: "/design" },
-  { name: "Design System", href: "/design-system" },
-  { name: "Agent", href: "/agent" },
+  { name: "Dashboard", href: "", icon: LayoutDashboard },
+  { name: "Write", href: "/write", icon: FileText },
+  { name: "Design", href: "/design", icon: Palette },
+  { name: "Agent", href: "/agent", icon: Bot },
 ]
 
 export function MainTabs() {
@@ -34,20 +34,24 @@ export function MainTabs() {
 
   return (
     <nav className="flex items-center gap-1">
-      {tabs.map((tab) => (
-        <Link
-          key={tab.name}
-          href={`/${teamSlug}${tab.href}`}
-          className={cn(
-            "px-3 py-1.5 text-sm font-medium rounded-md transition-colors",
-            isActive(tab.href)
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:text-foreground hover:bg-muted"
-          )}
-        >
-          {tab.name}
-        </Link>
-      ))}
+      {tabs.map((tab) => {
+        const Icon = tab.icon
+        return (
+          <Link
+            key={tab.name}
+            href={`/${teamSlug}${tab.href}`}
+            className={cn(
+              "flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors",
+              isActive(tab.href)
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted"
+            )}
+          >
+            <Icon className="h-4 w-4" />
+            {tab.name}
+          </Link>
+        )
+      })}
     </nav>
   )
 }
