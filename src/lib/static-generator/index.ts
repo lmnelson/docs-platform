@@ -2,6 +2,7 @@ import { marked } from "marked"
 import { db } from "@/lib/db"
 import { generateFullCSS } from "@/lib/theme/apply"
 import type { ThemeConfig } from "@/lib/theme/types"
+import { renderPage, type RenderContext } from "@/lib/site-builder/renderer"
 
 export interface PageData {
   id: string
@@ -127,6 +128,10 @@ export async function generateStaticSite(teamId: string): Promise<GeneratedSite>
         orderBy: [{ order: "asc" }, { title: "asc" }],
       },
       site: true,
+      templates: {
+        where: { isActive: true, type: "LAYOUT" },
+        take: 1,
+      },
     },
   })
 
@@ -137,6 +142,9 @@ export async function generateStaticSite(teamId: string): Promise<GeneratedSite>
   // Get theme from site configuration (prefer active theme, fall back to draft)
   const theme = (team.site?.theme || team.site?.draftTheme) as ThemeConfig | null
 
+  // Get active custom template if any
+  const activeTemplate = team.templates[0] || null
+
   const files = new Map<string, string>()
   const pageTree = buildPageTree(team.pages)
   // Use path-based routing
@@ -144,15 +152,37 @@ export async function generateStaticSite(teamId: string): Promise<GeneratedSite>
 
   // Generate HTML for each page
   for (const page of team.pages) {
-    const htmlContent = await marked(page.content || "")
-    const nav = generateNav(pageTree, page.slug, basePath)
-    const html = generateHtmlTemplate(
-      htmlContent,
-      page.title,
-      nav,
-      team.name,
-      theme
-    )
+    let html: string
+
+    if (activeTemplate) {
+      // Use custom template renderer
+      const ctx: RenderContext = {
+        teamName: team.name,
+        subdomain: team.subdomain,
+        pageTitle: page.title,
+        pageContent: page.content || "",
+        pageSlug: page.slug,
+        pages: team.pages,
+        theme,
+        basePath,
+      }
+      html = await renderPage(ctx, {
+        code: activeTemplate.code,
+        styles: activeTemplate.styles,
+      })
+    } else {
+      // Use default template
+      const htmlContent = await marked(page.content || "")
+      const nav = generateNav(pageTree, page.slug, basePath)
+      html = generateHtmlTemplate(
+        htmlContent,
+        page.title,
+        nav,
+        team.name,
+        theme
+      )
+    }
+
     files.set(`${page.slug}.html`, html)
   }
 
@@ -172,17 +202,35 @@ export async function generateStaticSite(teamId: string): Promise<GeneratedSite>
 </html>`
     )
   } else {
-    const nav = generateNav([], "", basePath)
-    files.set(
-      "index.html",
-      generateHtmlTemplate(
-        "<h1>Welcome</h1><p>No documentation pages published yet.</p>",
-        "Welcome",
-        nav,
-        team.name,
-        theme
+    if (activeTemplate) {
+      const ctx: RenderContext = {
+        teamName: team.name,
+        subdomain: team.subdomain,
+        pageTitle: "Welcome",
+        pageContent: "# Welcome\n\nNo documentation pages published yet.",
+        pageSlug: "",
+        pages: [],
+        theme,
+        basePath,
+      }
+      const html = await renderPage(ctx, {
+        code: activeTemplate.code,
+        styles: activeTemplate.styles,
+      })
+      files.set("index.html", html)
+    } else {
+      const nav = generateNav([], "", basePath)
+      files.set(
+        "index.html",
+        generateHtmlTemplate(
+          "<h1>Welcome</h1><p>No documentation pages published yet.</p>",
+          "Welcome",
+          nav,
+          team.name,
+          theme
+        )
       )
-    )
+    }
   }
 
   return {

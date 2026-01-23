@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { generateFullCSS } from "@/lib/theme/apply"
 import type { ThemeConfig } from "@/lib/theme/types"
+import { renderPage, type RenderContext } from "@/lib/site-builder/renderer"
 
 interface PageData {
   id: string
@@ -138,6 +139,10 @@ export async function GET(request: Request) {
           orderBy: [{ order: "asc" }, { title: "asc" }],
         },
         site: true,
+        templates: {
+          where: { isActive: true, type: "LAYOUT" },
+          take: 1,
+        },
       },
     })
 
@@ -146,25 +151,48 @@ export async function GET(request: Request) {
     }
 
     if (team.pages.length === 0) {
-      return new NextResponse(
-        generatePreviewHtml(
+      const emptyTheme = (team.site?.draftTheme || team.site?.theme) as ThemeConfig | null
+      const activeTemplate = team.templates[0] || null
+
+      let emptyHtml: string
+      if (activeTemplate) {
+        const ctx: RenderContext = {
+          teamName: team.name,
+          subdomain: team.subdomain,
+          pageTitle: "No Pages",
+          pageContent: "# No Pages\n\nCreate some documentation pages in the Write tab to preview them here.",
+          pageSlug: "",
+          pages: [],
+          theme: emptyTheme,
+          basePath: `/api/preview?teamSlug=${teamSlug}&slug=`,
+        }
+        emptyHtml = await renderPage(ctx, {
+          code: activeTemplate.code,
+          styles: activeTemplate.styles,
+        })
+      } else {
+        emptyHtml = generatePreviewHtml(
           "<h1>No Pages</h1><p>Create some documentation pages in the Write tab to preview them here.</p>",
           "No Pages",
           "",
           team.name,
-          (team.site?.draftTheme || team.site?.theme) as ThemeConfig | null
-        ),
-        {
-          headers: { "Content-Type": "text/html" },
-        }
-      )
+          emptyTheme
+        )
+      }
+
+      return new NextResponse(emptyHtml, {
+        headers: { "Content-Type": "text/html" },
+      })
     }
 
     // Use draft theme if available, otherwise fall back to active theme
     const theme = (team.site?.draftTheme || team.site?.theme) as ThemeConfig | null
 
+    // Get active custom template if any
+    const activeTemplate = team.templates[0] || null
+
     const pageTree = buildPageTree(team.pages)
-    const basePath = `/api/preview?teamSlug=${teamSlug}`
+    const basePath = `/api/preview?teamSlug=${teamSlug}&slug=`
 
     // Find the requested page or use first page
     const targetSlug = pageSlug || pageTree[0]?.slug
@@ -174,9 +202,30 @@ export async function GET(request: Request) {
       return new NextResponse("Page not found", { status: 404 })
     }
 
-    const htmlContent = await marked(page.content || "")
-    const nav = generateNav(pageTree, page.slug, basePath)
-    const html = generatePreviewHtml(htmlContent, page.title, nav, team.name, theme)
+    let html: string
+
+    if (activeTemplate) {
+      // Use custom template renderer
+      const ctx: RenderContext = {
+        teamName: team.name,
+        subdomain: team.subdomain,
+        pageTitle: page.title,
+        pageContent: page.content || "",
+        pageSlug: page.slug,
+        pages: team.pages,
+        theme,
+        basePath,
+      }
+      html = await renderPage(ctx, {
+        code: activeTemplate.code,
+        styles: activeTemplate.styles,
+      })
+    } else {
+      // Use default template
+      const htmlContent = await marked(page.content || "")
+      const nav = generateNav(pageTree, page.slug, `/api/preview?teamSlug=${teamSlug}`)
+      html = generatePreviewHtml(htmlContent, page.title, nav, team.name, theme)
+    }
 
     return new NextResponse(html, {
       headers: { "Content-Type": "text/html" },
