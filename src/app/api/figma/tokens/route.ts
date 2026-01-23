@@ -3,7 +3,6 @@ import { getServerSession } from "next-auth"
 import { z } from "zod"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
-import { withMCPClient } from "@/lib/mcp/client"
 import { decrypt, encrypt } from "@/lib/mcp/secrets"
 import { refreshAccessToken, isTokenExpired } from "@/lib/oauth/figma"
 import type { FigmaTokens } from "@/lib/ai/design-generator"
@@ -192,36 +191,55 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Figma not connected" }, { status: 400 })
     }
 
-    const result = await withMCPClient(
+    // Fetch variables directly from Figma REST API
+    const variablesResponse = await fetch(
+      `https://api.figma.com/v1/files/${fileKey}/variables/local`,
       {
-        name: "figma-mcp-client",
-        command: "npx",
-        args: ["-y", "@anthropic/figma-mcp-server"],
-        env: {
-          FIGMA_ACCESS_TOKEN: accessToken,
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
         },
-      },
-      async (client) => {
-        const variablesResult = await client.callTool("get_variable_defs", {
-          file_key: fileKey,
-        })
-
-        return variablesResult
       }
     )
 
-    // Parse the MCP response
-    const mcpResponse = result as { content?: Array<{ text?: string }> }
-    if (!mcpResponse.content?.[0]?.text) {
-      return NextResponse.json({ error: "No variables found" }, { status: 404 })
+    if (!variablesResponse.ok) {
+      const errorText = await variablesResponse.text()
+      console.error("Figma API error:", variablesResponse.status, errorText)
+
+      if (variablesResponse.status === 403) {
+        return NextResponse.json(
+          { error: "No access to variables. Make sure the file has published variables." },
+          { status: 403 }
+        )
+      }
+      if (variablesResponse.status === 404) {
+        return NextResponse.json(
+          { error: "File not found or no variables in this file" },
+          { status: 404 }
+        )
+      }
+      return NextResponse.json(
+        { error: "Failed to fetch variables from Figma" },
+        { status: variablesResponse.status }
+      )
     }
 
-    const rawData = JSON.parse(mcpResponse.content[0].text)
-    const tokens = parseVariables(rawData)
+    const rawData = await variablesResponse.json()
+
+    if (!rawData.meta?.variables || Object.keys(rawData.meta.variables).length === 0) {
+      return NextResponse.json(
+        { error: "No variables found in this file" },
+        { status: 404 }
+      )
+    }
+
+    const tokens = parseVariables({
+      variables: rawData.meta.variables,
+      variableCollections: rawData.meta.variableCollections || {},
+    })
 
     return NextResponse.json({
       tokens,
-      raw: rawData,
+      raw: rawData.meta,
     })
   } catch (error) {
     if (error instanceof z.ZodError) {
