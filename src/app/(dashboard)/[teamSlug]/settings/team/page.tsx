@@ -75,8 +75,6 @@ export default function TeamSettingsPage({ params }: TeamSettingsPageProps) {
   const [isSaving, setIsSaving] = React.useState(false)
   const [showInviteDialog, setShowInviteDialog] = React.useState(false)
   const [inviteEmail, setInviteEmail] = React.useState("")
-  const [showFigmaDialog, setShowFigmaDialog] = React.useState(false)
-  const [figmaToken, setFigmaToken] = React.useState("")
   const [connectingType, setConnectingType] = React.useState<"FIGMA" | "GITHUB" | null>(null)
 
   React.useEffect(() => {
@@ -102,7 +100,7 @@ export default function TeamSettingsPage({ params }: TeamSettingsPageProps) {
 
         if (integrationsResponse.ok) {
           const data = await integrationsResponse.json()
-          setIntegrations(data)
+          setIntegrations(data.integrations || [])
         }
       } catch (error) {
         console.error("Failed to fetch data:", error)
@@ -260,47 +258,6 @@ export default function TeamSettingsPage({ params }: TeamSettingsPageProps) {
         description: "Failed to update member role",
         variant: "destructive",
       })
-    }
-  }
-
-  async function handleConnectFigma() {
-    if (!resolvedParams || !figmaToken) return
-
-    setConnectingType("FIGMA")
-    try {
-      const response = await fetch("/api/integrations/figma", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          teamSlug: resolvedParams.teamSlug,
-          accessToken: figmaToken,
-        }),
-      })
-
-      if (response.ok) {
-        const integration = await response.json()
-        setIntegrations((prev) => [
-          ...prev.filter((i) => i.type !== "FIGMA"),
-          integration,
-        ])
-        setShowFigmaDialog(false)
-        setFigmaToken("")
-        toast({
-          title: "Connected",
-          description: "Figma has been connected successfully",
-        })
-      } else {
-        throw new Error("Failed to connect")
-      }
-    } catch (error) {
-      console.error("Failed to connect Figma:", error)
-      toast({
-        title: "Error",
-        description: "Failed to connect Figma",
-        variant: "destructive",
-      })
-    } finally {
-      setConnectingType(null)
     }
   }
 
@@ -590,7 +547,12 @@ export default function TeamSettingsPage({ params }: TeamSettingsPageProps) {
                 </Button>
               </div>
             ) : (
-              <Button size="sm" onClick={() => setShowFigmaDialog(true)}>
+              <Button
+                size="sm"
+                onClick={() => {
+                  window.location.href = `/api/integrations/figma/authorize?teamSlug=${resolvedParams?.teamSlug}`
+                }}
+              >
                 Connect
               </Button>
             )}
@@ -648,51 +610,6 @@ export default function TeamSettingsPage({ params }: TeamSettingsPageProps) {
         </CardContent>
       </Card>
 
-      {/* Figma Dialog */}
-      <Dialog open={showFigmaDialog} onOpenChange={setShowFigmaDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Connect Figma</DialogTitle>
-            <DialogDescription>
-              Enter your Figma personal access token to connect your account.
-              You can generate one in your Figma account settings.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="figma-token">Personal Access Token</Label>
-              <Input
-                id="figma-token"
-                type="password"
-                placeholder="figd_..."
-                value={figmaToken}
-                onChange={(e) => setFigmaToken(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setShowFigmaDialog(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleConnectFigma}
-              disabled={!figmaToken || connectingType === "FIGMA"}
-            >
-              {connectingType === "FIGMA" ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Connecting...
-                </>
-              ) : (
-                "Connect"
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }
