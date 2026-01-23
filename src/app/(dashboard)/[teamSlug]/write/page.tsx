@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Plus, FileText, Save, Loader2, Send, ChevronDown, Upload } from "lucide-react"
+import { Plus, FileText, Save, Loader2, Send, ChevronDown, Upload, Palette, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -60,6 +60,16 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
   const [selectedProvider, setSelectedProvider] = React.useState<AIProvider>("anthropic")
   const [showProviderMenu, setShowProviderMenu] = React.useState(false)
   const [isFigmaConnected, setIsFigmaConnected] = React.useState(false)
+
+  // Figma tokens state
+  const [figmaTokens, setFigmaTokens] = React.useState<{
+    colors?: Record<string, { value: string; description?: string }>
+    typography?: Record<string, { value: string; description?: string }>
+    spacing?: Record<string, { value: string; description?: string }>
+  } | null>(null)
+  const [figmaFileUrl, setFigmaFileUrl] = React.useState("")
+  const [isLoadingTokens, setIsLoadingTokens] = React.useState(false)
+  const [showTokensPanel, setShowTokensPanel] = React.useState(false)
 
   // Fetch AI providers and integrations
   React.useEffect(() => {
@@ -136,6 +146,61 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
 
     fetchPage()
   }, [pageId])
+
+  function extractFileKey(url: string): string | null {
+    const match = url.match(/figma\.com\/(design|file)\/([a-zA-Z0-9]+)/)
+    return match ? match[2] : null
+  }
+
+  async function handleLoadFigmaTokens() {
+    const fileKey = extractFileKey(figmaFileUrl)
+    if (!fileKey) {
+      toast({
+        title: "Invalid URL",
+        description: "Please enter a valid Figma file URL",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setIsLoadingTokens(true)
+    try {
+      const response = await fetch("/api/figma/tokens", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teamSlug,
+          fileKey,
+        }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setFigmaTokens(data.tokens)
+        setShowTokensPanel(true)
+        toast({
+          title: "Tokens loaded",
+          description: "Figma design tokens are now available for content generation",
+        })
+      } else {
+        const error = await response.json()
+        toast({
+          title: "Failed to load tokens",
+          description: error.error || "Could not fetch Figma tokens",
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      console.error("Error loading Figma tokens:", error)
+      toast({
+        title: "Error",
+        description: "Failed to load Figma tokens",
+        variant: "destructive",
+      })
+    } finally {
+      setIsLoadingTokens(false)
+    }
+  }
 
   async function handleCreatePage() {
     if (!newPageTitle.trim()) return
@@ -274,6 +339,7 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
           prompt: aiPrompt,
           provider: selectedProvider,
           context: selectedPage.content,
+          figmaTokens: figmaTokens,
         }),
       })
 
@@ -407,6 +473,90 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
         {/* AI Input Bar - Fixed at bottom center */}
         {selectedPage && availableProviders.length > 0 && (
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2">
+            {/* Figma Tokens Panel */}
+            {isFigmaConnected && showTokensPanel && (
+              <div className="mb-2 bg-background border rounded-lg shadow-lg p-3 min-w-[400px]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-medium flex items-center gap-2">
+                    <Palette className="h-4 w-4" />
+                    Figma Tokens
+                  </span>
+                  <button
+                    onClick={() => setShowTokensPanel(false)}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {figmaTokens ? (
+                  <div className="space-y-2">
+                    {figmaTokens.colors && Object.keys(figmaTokens.colors).length > 0 && (
+                      <div>
+                        <span className="text-xs text-muted-foreground">Colors</span>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {Object.entries(figmaTokens.colors).slice(0, 12).map(([name, { value }]) => (
+                            <div
+                              key={name}
+                              className="w-6 h-6 rounded border"
+                              style={{ backgroundColor: value }}
+                              title={`${name}: ${value}`}
+                            />
+                          ))}
+                          {Object.keys(figmaTokens.colors).length > 12 && (
+                            <span className="text-xs text-muted-foreground self-center ml-1">
+                              +{Object.keys(figmaTokens.colors).length - 12} more
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs text-muted-foreground">
+                        These tokens will be used when generating content.
+                      </p>
+                      <button
+                        onClick={() => {
+                          setFigmaTokens(null)
+                          setFigmaFileUrl("")
+                        }}
+                        className="text-xs text-muted-foreground hover:text-foreground underline"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={figmaFileUrl}
+                      onChange={(e) => setFigmaFileUrl(e.target.value)}
+                      placeholder="Paste Figma file URL..."
+                      className="flex-1 text-sm bg-muted rounded px-2 py-1 outline-none"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault()
+                          handleLoadFigmaTokens()
+                        }
+                      }}
+                    />
+                    <button
+                      onClick={handleLoadFigmaTokens}
+                      disabled={isLoadingTokens || !figmaFileUrl}
+                      className="text-sm px-2 py-1 bg-primary text-primary-foreground rounded hover:bg-primary/90 disabled:opacity-50"
+                    >
+                      {isLoadingTokens ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        "Load"
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="flex items-center gap-2 bg-background border rounded-lg shadow-lg p-2">
               <div className="relative">
                 <button
@@ -443,24 +593,40 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
                 )}
               </div>
 
-              {/* Figma indicator */}
+              {/* Figma indicator - clickable to toggle tokens panel */}
               {isFigmaConnected && (
-                <div className="flex items-center px-1" title="Figma connected">
-                  <svg viewBox="0 0 38 57" className="h-4 w-4 text-muted-foreground">
+                <button
+                  onClick={() => setShowTokensPanel(!showTokensPanel)}
+                  className={cn(
+                    "flex items-center px-2 py-1 rounded hover:bg-muted transition-colors",
+                    figmaTokens && "bg-muted"
+                  )}
+                  title={figmaTokens ? "Figma tokens loaded - click to manage" : "Load Figma tokens"}
+                >
+                  <svg viewBox="0 0 38 57" className={cn("h-4 w-4", figmaTokens ? "text-foreground" : "text-muted-foreground")}>
                     <path fill="currentColor" d="M19 28.5a9.5 9.5 0 1 1 19 0 9.5 9.5 0 0 1-19 0z" />
                     <path fill="currentColor" d="M0 47.5A9.5 9.5 0 0 1 9.5 38H19v9.5a9.5 9.5 0 1 1-19 0z" />
                     <path fill="currentColor" d="M19 0v19h9.5a9.5 9.5 0 1 0 0-19H19z" />
                     <path fill="currentColor" d="M0 9.5A9.5 9.5 0 0 0 9.5 19H19V0H9.5A9.5 9.5 0 0 0 0 9.5z" />
                     <path fill="currentColor" d="M0 28.5A9.5 9.5 0 0 0 9.5 38H19V19H9.5A9.5 9.5 0 0 0 0 28.5z" />
                   </svg>
-                </div>
+                  {figmaTokens && (
+                    <span className="ml-1 text-xs text-muted-foreground">Tokens</span>
+                  )}
+                </button>
               )}
 
               <input
                 type="text"
                 value={aiPrompt}
                 onChange={(e) => setAiPrompt(e.target.value)}
-                placeholder="Ask AI to write..."
+                placeholder={
+                  figmaTokens
+                    ? "Ask AI to write (using Figma tokens)..."
+                    : isFigmaConnected
+                      ? "Ask AI to write (click Figma to load tokens)..."
+                      : "Ask AI to write..."
+                }
                 className="w-64 bg-transparent text-sm outline-none px-2"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {

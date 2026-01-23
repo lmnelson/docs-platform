@@ -4,12 +4,26 @@ import { z } from "zod"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { getProvider, getAvailableProviders } from "@/lib/ai/providers"
+import type { FigmaTokens } from "@/lib/ai/design-generator"
+
+const tokenValueSchema = z.object({
+  value: z.string(),
+  description: z.string().optional(),
+})
+
+const figmaTokensSchema = z.object({
+  colors: z.record(z.string(), tokenValueSchema).optional(),
+  typography: z.record(z.string(), tokenValueSchema).optional(),
+  spacing: z.record(z.string(), tokenValueSchema).optional(),
+  raw: z.unknown().optional(),
+}).optional().nullable()
 
 const generateSchema = z.object({
   teamSlug: z.string(),
   prompt: z.string().min(1, "Prompt is required"),
   provider: z.enum(["anthropic", "gemini"]),
   context: z.string().optional(),
+  figmaTokens: figmaTokensSchema,
 })
 
 const CONTENT_SYSTEM_PROMPT = `You are a technical writer creating documentation content. Generate clear, well-structured Markdown based on the user's request.
@@ -20,6 +34,7 @@ Guidelines:
 - Include code examples where appropriate
 - Use proper heading hierarchy (start with ## for sections, not #)
 - Keep content focused and concise
+- When Figma design tokens are provided, you can reference them to document the design system (colors, typography, spacing values)
 
 Output only the Markdown content, no explanations or meta-commentary.`
 
@@ -31,7 +46,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { teamSlug, prompt, provider: providerType, context } = generateSchema.parse(body)
+    const { teamSlug, prompt, provider: providerType, context, figmaTokens } = generateSchema.parse(body)
 
     // Verify provider is available
     const available = getAvailableProviders()
@@ -58,9 +73,18 @@ export async function POST(request: Request) {
 
     const provider = getProvider(providerType)
 
-    const userPrompt = context
-      ? `Current document context:\n${context}\n\nUser request: ${prompt}`
-      : prompt
+    let userPrompt = ''
+
+    // Add Figma tokens context if available
+    if (figmaTokens) {
+      userPrompt += `Figma Design Tokens:\n${JSON.stringify(figmaTokens, null, 2)}\n\n`
+    }
+
+    if (context) {
+      userPrompt += `Current document context:\n${context}\n\n`
+    }
+
+    userPrompt += `User request: ${prompt}`
 
     const result = await provider.generateText({
       prompt: userPrompt,
