@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server"
 // Root domains that should not be treated as subdomains
 const ROOT_DOMAINS = [
   "localhost",
-  "docs-platform.vercel.app",
+  "twdc-docs.vercel.app",
   "vercel.app",
 ]
 
