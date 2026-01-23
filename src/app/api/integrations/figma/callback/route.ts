@@ -95,9 +95,9 @@ export async function GET(request: Request) {
       },
     })
 
-    // Redirect back to settings page
+    // Redirect back to team settings page
     return NextResponse.redirect(
-      new URL("/" + stateData.teamSlug + "/settings/integrations?success=figma", request.url)
+      new URL("/" + stateData.teamSlug + "/settings/team?success=figma", request.url)
     )
   } catch (error) {
     console.error("Error in Figma OAuth callback:", error)
