@@ -83,7 +83,7 @@ export async function POST(request: Request) {
     const result = await runAgent(prompt, {
       teamId: team.id,
       userId: session.user.id,
-      sessionId,
+      sessionId: sessionId ?? undefined,
     })
 
     return NextResponse.json(result)
