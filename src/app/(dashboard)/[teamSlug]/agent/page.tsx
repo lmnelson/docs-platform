@@ -138,26 +138,20 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
           {result?.steps.map((step, i) => (
             <div
               key={i}
-              className={cn(
-                "rounded-lg border p-4",
-                step.type === "response" && "bg-purple-50 border-purple-200",
-                step.type === "tool_call" && "bg-amber-50 border-amber-200",
-                step.type === "tool_result" && "bg-green-50 border-green-200",
-                step.type === "thinking" && "bg-blue-50 border-blue-200"
-              )}
+              className="rounded-lg border bg-muted/50 p-4"
             >
               <div className="flex items-center gap-2 mb-2">
                 {getStepIcon(step.type)}
-                <span className="text-sm font-medium">{getStepLabel(step)}</span>
+                <span className="text-sm font-medium text-foreground">{getStepLabel(step)}</span>
               </div>
 
               {step.type === "tool_call" && step.toolInput && (
-                <pre className="text-xs bg-white/50 rounded p-2 overflow-x-auto mb-2">
+                <pre className="text-xs bg-muted rounded p-2 overflow-x-auto mb-2 text-foreground">
                   {JSON.stringify(step.toolInput, null, 2)}
                 </pre>
               )}
 
-              <div className="text-sm whitespace-pre-wrap">
+              <div className="text-sm whitespace-pre-wrap text-foreground">
                 {step.content.length > 2000
                   ? step.content.slice(0, 2000) + "..."
                   : step.content}
@@ -173,26 +167,19 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
           )}
 
           {result && !isRunning && (
-            <div
-              className={cn(
-                "rounded-lg border p-4",
-                result.success
-                  ? "bg-green-50 border-green-200"
-                  : "bg-red-50 border-red-200"
-              )}
-            >
+            <div className="rounded-lg border bg-muted p-4">
               <div className="flex items-center gap-2">
                 {result.success ? (
-                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  <CheckCircle className="h-5 w-5 text-green-500" />
                 ) : (
-                  <AlertCircle className="h-5 w-5 text-red-600" />
+                  <AlertCircle className="h-5 w-5 text-red-500" />
                 )}
-                <span className="font-medium">
+                <span className="font-medium text-foreground">
                   {result.success ? "Task completed" : "Task failed"}
                 </span>
               </div>
               {result.error && (
-                <p className="text-sm text-red-600 mt-1">{result.error}</p>
+                <p className="text-sm text-muted-foreground mt-1">{result.error}</p>
               )}
             </div>
           )}
