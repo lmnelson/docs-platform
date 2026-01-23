@@ -64,13 +64,17 @@ function DesignPageContent({ teamSlug }: { teamSlug: string }) {
   const [draftTheme, setDraftTheme] = React.useState<ThemeConfig | null>(null)
   const [generatedExplanation, setGeneratedExplanation] = React.useState<string | null>(null)
 
-  // Fetch publish status and design config
+  // Integrations state
+  const [isFigmaConnected, setIsFigmaConnected] = React.useState(false)
+
+  // Fetch publish status, design config, and integrations
   React.useEffect(() => {
     async function fetchData() {
       try {
-        const [publishRes, designRes] = await Promise.all([
+        const [publishRes, designRes, integrationsRes] = await Promise.all([
           fetch(`/api/publish?teamSlug=${teamSlug}`),
           fetch(`/api/design/generate?teamSlug=${teamSlug}`),
+          fetch(`/api/integrations?teamSlug=${teamSlug}`),
         ])
 
         if (publishRes.ok) {
@@ -86,6 +90,12 @@ function DesignPageContent({ teamSlug }: { teamSlug: string }) {
             setAvailableProviders(data.availableProviders)
             setSelectedProvider(data.availableProviders[0])
           }
+        }
+
+        if (integrationsRes.ok) {
+          const data = await integrationsRes.json()
+          const figma = data.integrations?.find((i: { type: string }) => i.type === "FIGMA")
+          setIsFigmaConnected(figma?.config?.connected || false)
         }
       } catch (error) {
         console.error("Failed to fetch data:", error)
@@ -428,11 +438,24 @@ function DesignPageContent({ teamSlug }: { teamSlug: string }) {
               </div>
             )}
 
+            {/* Figma indicator */}
+            {isFigmaConnected && (
+              <div className="flex items-center px-1" title="Figma connected">
+                <svg viewBox="0 0 38 57" className="h-4 w-4 text-muted-foreground">
+                  <path fill="currentColor" d="M19 28.5a9.5 9.5 0 1 1 19 0 9.5 9.5 0 0 1-19 0z" />
+                  <path fill="currentColor" d="M0 47.5A9.5 9.5 0 0 1 9.5 38H19v9.5a9.5 9.5 0 1 1-19 0z" />
+                  <path fill="currentColor" d="M19 0v19h9.5a9.5 9.5 0 1 0 0-19H19z" />
+                  <path fill="currentColor" d="M0 9.5A9.5 9.5 0 0 0 9.5 19H19V0H9.5A9.5 9.5 0 0 0 0 9.5z" />
+                  <path fill="currentColor" d="M0 28.5A9.5 9.5 0 0 0 9.5 38H19V19H9.5A9.5 9.5 0 0 0 0 28.5z" />
+                </svg>
+              </div>
+            )}
+
             <input
               type="text"
               value={designPrompt}
               onChange={(e) => setDesignPrompt(e.target.value)}
-              placeholder="Describe your design..."
+              placeholder={isFigmaConnected ? "Describe your design or paste a Figma URL..." : "Describe your design..."}
               className="flex-1 bg-transparent text-sm outline-none px-2"
               onKeyDown={(e) => {
                 if (e.key === "Enter") {

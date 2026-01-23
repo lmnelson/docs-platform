@@ -59,25 +59,36 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
   const [availableProviders, setAvailableProviders] = React.useState<AIProvider[]>([])
   const [selectedProvider, setSelectedProvider] = React.useState<AIProvider>("anthropic")
   const [showProviderMenu, setShowProviderMenu] = React.useState(false)
+  const [isFigmaConnected, setIsFigmaConnected] = React.useState(false)
 
-  // Fetch AI providers
+  // Fetch AI providers and integrations
   React.useEffect(() => {
-    async function fetchProviders() {
+    async function fetchData() {
       try {
-        const response = await fetch("/api/content/generate")
-        if (response.ok) {
-          const data = await response.json()
+        const [providersRes, integrationsRes] = await Promise.all([
+          fetch("/api/content/generate"),
+          fetch(`/api/integrations?teamSlug=${teamSlug}`),
+        ])
+
+        if (providersRes.ok) {
+          const data = await providersRes.json()
           if (data.availableProviders?.length > 0) {
             setAvailableProviders(data.availableProviders)
             setSelectedProvider(data.availableProviders[0])
           }
         }
+
+        if (integrationsRes.ok) {
+          const data = await integrationsRes.json()
+          const figma = data.integrations?.find((i: { type: string }) => i.type === "FIGMA")
+          setIsFigmaConnected(figma?.config?.connected || false)
+        }
       } catch (error) {
-        console.error("Failed to fetch providers:", error)
+        console.error("Failed to fetch data:", error)
       }
     }
-    fetchProviders()
-  }, [])
+    fetchData()
+  }, [teamSlug])
 
   // Fetch pages
   React.useEffect(() => {
@@ -431,6 +442,19 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
                   </>
                 )}
               </div>
+
+              {/* Figma indicator */}
+              {isFigmaConnected && (
+                <div className="flex items-center px-1" title="Figma connected">
+                  <svg viewBox="0 0 38 57" className="h-4 w-4 text-muted-foreground">
+                    <path fill="currentColor" d="M19 28.5a9.5 9.5 0 1 1 19 0 9.5 9.5 0 0 1-19 0z" />
+                    <path fill="currentColor" d="M0 47.5A9.5 9.5 0 0 1 9.5 38H19v9.5a9.5 9.5 0 1 1-19 0z" />
+                    <path fill="currentColor" d="M19 0v19h9.5a9.5 9.5 0 1 0 0-19H19z" />
+                    <path fill="currentColor" d="M0 9.5A9.5 9.5 0 0 0 9.5 19H19V0H9.5A9.5 9.5 0 0 0 0 9.5z" />
+                    <path fill="currentColor" d="M0 28.5A9.5 9.5 0 0 0 9.5 38H19V19H9.5A9.5 9.5 0 0 0 0 28.5z" />
+                  </svg>
+                </div>
+              )}
 
               <input
                 type="text"
