@@ -97,10 +97,38 @@ export async function publishSite(
 }
 
 /**
- * Get the public URL for a team's documentation site
+ * Get the preview URL for a team's documentation site (used in dashboard)
  */
 export function getSiteUrl(subdomain: string): string {
-  // Use relative URL so it works on any port
+  // Use relative URL for dashboard preview
+  return `/docs/${subdomain}`
+}
+
+/**
+ * Get the public subdomain URL for a team's documentation site
+ */
+export function getPublicSiteUrl(subdomain: string, host?: string): string {
+  // For Vercel deployments, construct subdomain URL
+  if (host) {
+    const protocol = host.includes("localhost") ? "http" : "https"
+    // Extract base domain (e.g., docs-platform.vercel.app from anything.docs-platform.vercel.app)
+    const parts = host.split(".")
+    let baseDomain: string
+
+    if (host.includes("vercel.app")) {
+      // For Vercel: keep project.vercel.app
+      baseDomain = parts.slice(-3).join(".")
+    } else if (host.includes("localhost")) {
+      baseDomain = host
+    } else {
+      // For custom domains: keep the last 2 parts
+      baseDomain = parts.slice(-2).join(".")
+    }
+
+    return `${protocol}://${subdomain}.${baseDomain}`
+  }
+
+  // Fallback to relative URL
   return `/docs/${subdomain}`
 }
 
