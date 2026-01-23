@@ -17,21 +17,9 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=3600, s-maxage=86400"
+          "value": "no-cache"
         }
       ]
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/:path*",
-      "has": [
-        {
-          "type": "host",
-          "value": "(?<subdomain>[^.]+)\\.docs\\.(?<domain>.+)"
-        }
-      ],
-      "destination": "/docs/:subdomain/:path*"
     }
   ]
 }
