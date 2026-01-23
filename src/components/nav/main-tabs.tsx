@@ -8,6 +8,7 @@ const tabs = [
   { name: "Dashboard", href: "" },
   { name: "Write", href: "/write" },
   { name: "Design", href: "/design" },
+  { name: "Design System", href: "/design-system" },
 ]
 
 export function MainTabs() {
