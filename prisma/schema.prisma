@@ -30,10 +30,11 @@ model Team {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  members      TeamMember[]
-  pages        Page[]
-  integrations Integration[]
-  site         Site?
+  members       TeamMember[]
+  pages         Page[]
+  integrations  Integration[]
+  site          Site?
+  agentSessions AgentSession[]
 }
 
 model TeamMember {
@@ -147,4 +148,17 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+model AgentSession {
+  id        String   @id @default(cuid())
+  title     String?
+  messages  Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  teamId String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@index([teamId])
 }

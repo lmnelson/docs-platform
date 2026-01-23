@@ -1,24 +1,16 @@
 // Agent runner - handles the agentic loop with Claude
 
 import Anthropic from "@anthropic-ai/sdk"
-import { allTools, type ToolDefinition } from "./tools"
+import { allTools } from "./tools"
 import { executeTool } from "./executor"
+import { db } from "@/lib/db"
 
 const anthropic = new Anthropic()
 
-export interface AgentMessage {
-  role: "user" | "assistant" | "tool_result"
-  content: string
-  toolUse?: {
-    id: string
-    name: string
-    input: Record<string, unknown>
-  }
-  toolResult?: {
-    toolUseId: string
-    content: string
-    isError?: boolean
-  }
+export interface StoredMessage {
+  role: "user" | "assistant"
+  content: string | Anthropic.ContentBlock[]
+  timestamp: number
 }
 
 export interface AgentStep {
@@ -33,6 +25,7 @@ export interface AgentStep {
 export interface AgentContext {
   teamId: string
   userId: string
+  sessionId?: string
 }
 
 export interface AgentRunResult {
@@ -40,6 +33,7 @@ export interface AgentRunResult {
   steps: AgentStep[]
   finalResponse: string
   error?: string
+  sessionId: string
 }
 
 const SYSTEM_PROMPT = `You are an autonomous agent helping manage a documentation platform. You have access to tools that let you:
@@ -74,9 +68,31 @@ export async function runAgent(
   maxIterations = 20
 ): Promise<AgentRunResult> {
   const steps: AgentStep[] = []
-  const messages: Anthropic.MessageParam[] = [
-    { role: "user", content: prompt },
-  ]
+
+  // Load or create session
+  let session = ctx.sessionId
+    ? await db.agentSession.findUnique({ where: { id: ctx.sessionId } })
+    : null
+
+  if (!session) {
+    session = await db.agentSession.create({
+      data: {
+        teamId: ctx.teamId,
+        title: prompt.slice(0, 100),
+        messages: [],
+      },
+    })
+  }
+
+  // Build messages from session history
+  const storedMessages = (session.messages as unknown as StoredMessage[]) || []
+  const messages: Anthropic.MessageParam[] = storedMessages.map((m) => ({
+    role: m.role,
+    content: m.content,
+  }))
+
+  // Add new user message
+  messages.push({ role: "user", content: prompt })
 
   const addStep = (step: AgentStep) => {
     steps.push(step)
@@ -139,10 +155,22 @@ export async function runAgent(
           timestamp: Date.now(),
         })
 
+        // Save session with updated messages
+        const newStoredMessages: StoredMessage[] = [
+          ...storedMessages,
+          { role: "user", content: prompt, timestamp: Date.now() },
+          { role: "assistant", content: textContent, timestamp: Date.now() },
+        ]
+        await db.agentSession.update({
+          where: { id: session.id },
+          data: { messages: newStoredMessages as unknown as object },
+        })
+
         return {
           success: true,
           steps,
           finalResponse: textContent,
+          sessionId: session.id,
         }
       }
 
@@ -188,6 +216,7 @@ export async function runAgent(
       steps,
       finalResponse: "Agent reached maximum iterations without completing the task.",
       error: "Max iterations reached",
+      sessionId: session.id,
     }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error)
@@ -202,6 +231,7 @@ export async function runAgent(
       steps,
       finalResponse: `Agent encountered an error: ${errorMessage}`,
       error: errorMessage,
+      sessionId: session.id,
     }
   }
 }

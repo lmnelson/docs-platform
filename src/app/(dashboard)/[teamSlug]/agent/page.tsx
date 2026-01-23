@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Loader2, Send, Bot, Wrench, MessageSquare, CheckCircle, AlertCircle } from "lucide-react"
+import { Loader2, Send, Bot, Wrench, MessageSquare, CheckCircle, AlertCircle, Plus, History } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
@@ -25,6 +25,14 @@ interface AgentResult {
   steps: AgentStep[]
   finalResponse: string
   error?: string
+  sessionId: string
+}
+
+interface AgentSession {
+  id: string
+  title: string | null
+  createdAt: string
+  updatedAt: string
 }
 
 function AgentPageContent({ teamSlug }: { teamSlug: string }) {
@@ -33,7 +41,28 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
   const [prompt, setPrompt] = React.useState("")
   const [isRunning, setIsRunning] = React.useState(false)
   const [result, setResult] = React.useState<AgentResult | null>(null)
+  const [sessions, setSessions] = React.useState<AgentSession[]>([])
+  const [currentSessionId, setCurrentSessionId] = React.useState<string | null>(null)
+  const [isLoadingSessions, setIsLoadingSessions] = React.useState(true)
   const stepsEndRef = React.useRef<HTMLDivElement>(null)
+
+  // Load sessions on mount
+  React.useEffect(() => {
+    async function loadSessions() {
+      try {
+        const response = await fetch(`/api/agent?teamSlug=${teamSlug}`)
+        if (response.ok) {
+          const data = await response.json()
+          setSessions(data.sessions || [])
+        }
+      } catch (error) {
+        console.error("Failed to load sessions:", error)
+      } finally {
+        setIsLoadingSessions(false)
+      }
+    }
+    loadSessions()
+  }, [teamSlug])
 
   React.useEffect(() => {
     stepsEndRef.current?.scrollIntoView({ behavior: "smooth" })
@@ -52,12 +81,33 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
         body: JSON.stringify({
           teamSlug,
           prompt,
+          sessionId: currentSessionId,
         }),
       })
 
       if (response.ok) {
         const data = await response.json()
         setResult(data)
+        setCurrentSessionId(data.sessionId)
+
+        // Update sessions list
+        const existingIndex = sessions.findIndex(s => s.id === data.sessionId)
+        if (existingIndex === -1) {
+          setSessions(prev => [{
+            id: data.sessionId,
+            title: prompt.slice(0, 100),
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          }, ...prev])
+        } else {
+          setSessions(prev => {
+            const updated = [...prev]
+            updated[existingIndex] = { ...updated[existingIndex], updatedAt: new Date().toISOString() }
+            return [updated[existingIndex], ...updated.filter((_, i) => i !== existingIndex)]
+          })
+        }
+
+        setPrompt("")
 
         if (data.success) {
           toast({
@@ -91,6 +141,12 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
     }
   }
 
+  function startNewSession() {
+    setCurrentSessionId(null)
+    setResult(null)
+    setPrompt("")
+  }
+
   function getStepIcon(type: AgentStep["type"]) {
     switch (type) {
       case "thinking":
@@ -118,23 +174,76 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
   }
 
   return (
-    <div className="h-[calc(100vh-3.5rem)] flex flex-col">
-      {/* Header */}
-      <div className="border-b p-4 bg-muted/30">
-        <div className="max-w-4xl mx-auto">
-          <h1 className="text-lg font-semibold flex items-center gap-2">
-            <Bot className="h-5 w-5" />
-            Agent Mode
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Give Claude a task and it will autonomously explore Figma, write documentation, and update designs.
-          </p>
+    <div className="h-[calc(100vh-3.5rem)] flex">
+      {/* Sessions Sidebar */}
+      <aside className="w-64 border-r bg-muted/30 flex flex-col">
+        <div className="p-3 border-b">
+          <Button
+            onClick={startNewSession}
+            variant="outline"
+            size="sm"
+            className="w-full"
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            New Chat
+          </Button>
         </div>
-      </div>
+        <div className="flex-1 overflow-y-auto p-2">
+          {isLoadingSessions ? (
+            <div className="flex justify-center p-4">
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+            </div>
+          ) : sessions.length === 0 ? (
+            <p className="text-xs text-muted-foreground text-center p-4">
+              No conversations yet
+            </p>
+          ) : (
+            <div className="space-y-1">
+              {sessions.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => {
+                    setCurrentSessionId(s.id)
+                    setResult(null)
+                  }}
+                  className={cn(
+                    "w-full text-left px-3 py-2 rounded-md text-sm truncate transition-colors",
+                    currentSessionId === s.id
+                      ? "bg-primary text-primary-foreground"
+                      : "text-foreground hover:bg-muted"
+                  )}
+                >
+                  {s.title || "Untitled"}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </aside>
 
-      {/* Steps Display */}
-      <div className="flex-1 overflow-y-auto p-4">
-        <div className="max-w-4xl mx-auto space-y-3">
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col">
+        {/* Header */}
+        <div className="border-b p-4 bg-muted/30">
+          <div className="max-w-4xl mx-auto">
+            <h1 className="text-lg font-semibold flex items-center gap-2">
+              <Bot className="h-5 w-5" />
+              Agent Mode
+              {currentSessionId && (
+                <span className="text-sm font-normal text-muted-foreground">
+                  — {sessions.find(s => s.id === currentSessionId)?.title || "Chat"}
+                </span>
+              )}
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Give Claude a task and it will autonomously explore Figma, write documentation, and update designs.
+            </p>
+          </div>
+        </div>
+
+        {/* Steps Display */}
+        <div className="flex-1 overflow-y-auto p-4">
+          <div className="max-w-4xl mx-auto space-y-3">
           {result?.steps.map((step, i) => (
             <div
               key={i}
@@ -220,6 +329,7 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
             Press ⌘+Enter to submit
           </p>
         </div>
+      </div>
       </div>
     </div>
   )

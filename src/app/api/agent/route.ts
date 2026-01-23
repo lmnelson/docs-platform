@@ -8,7 +8,52 @@ import { runAgent } from "@/lib/agent/runner"
 const requestSchema = z.object({
   teamSlug: z.string(),
   prompt: z.string().min(1, "Prompt is required"),
+  sessionId: z.string().optional(),
 })
+
+export async function GET(request: Request) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    const { searchParams } = new URL(request.url)
+    const teamSlug = searchParams.get("teamSlug")
+
+    if (!teamSlug) {
+      return NextResponse.json({ error: "Team slug required" }, { status: 400 })
+    }
+
+    const team = await db.team.findFirst({
+      where: {
+        slug: teamSlug,
+        members: { some: { userId: session.user.id } },
+      },
+    })
+
+    if (!team) {
+      return NextResponse.json({ error: "Team not found" }, { status: 404 })
+    }
+
+    const sessions = await db.agentSession.findMany({
+      where: { teamId: team.id },
+      orderBy: { updatedAt: "desc" },
+      take: 20,
+      select: {
+        id: true,
+        title: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    })
+
+    return NextResponse.json({ sessions })
+  } catch (error) {
+    console.error("Error fetching sessions:", error)
+    return NextResponse.json({ error: "Failed to fetch sessions" }, { status: 500 })
+  }
+}
 
 export async function POST(request: Request) {
   try {
@@ -18,7 +63,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { teamSlug, prompt } = requestSchema.parse(body)
+    const { teamSlug, prompt, sessionId } = requestSchema.parse(body)
 
     // Verify user is a member of the team
     const team = await db.team.findFirst({
@@ -38,6 +83,7 @@ export async function POST(request: Request) {
     const result = await runAgent(prompt, {
       teamId: team.id,
       userId: session.user.id,
+      sessionId,
     })
 
     return NextResponse.json(result)
