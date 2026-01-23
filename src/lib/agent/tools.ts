@@ -104,6 +104,32 @@ export const figmaTools: ToolDefinition[] = [
       required: ["file_key", "node_ids"],
     },
   },
+  {
+    name: "figma_create_embed",
+    description: "Create an embeddable Figma iframe from a URL. Returns markdown/HTML that can be inserted into documentation pages. Use this when users want to embed interactive Figma designs in their docs.",
+    input_schema: {
+      type: "object",
+      properties: {
+        url: {
+          type: "string",
+          description: "The Figma URL to embed (file, frame, or prototype URL)",
+        },
+        node_id: {
+          type: "string",
+          description: "Optional specific node/frame ID to embed (e.g., '1:234'). If not provided, embeds the entire file.",
+        },
+        width: {
+          type: "string",
+          description: "Embed width (default: '100%')",
+        },
+        height: {
+          type: "string",
+          description: "Embed height (default: '450')",
+        },
+      },
+      required: ["url"],
+    },
+  },
 ]
 
 export const documentTools: ToolDefinition[] = [

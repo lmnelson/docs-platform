@@ -288,6 +288,55 @@ async function figmaGetImages(
   }
 }
 
+function figmaCreateEmbed(
+  args: { url: string; node_id?: string; width?: string; height?: string }
+): ToolResult {
+  const embedApiKey = process.env.FIGMA_EMBED_API_KEY
+
+  // Validate URL is a Figma URL
+  if (!args.url.includes("figma.com")) {
+    return { success: false, error: "Invalid Figma URL" }
+  }
+
+  // Build the embed URL
+  let figmaUrl = args.url
+
+  // If a specific node_id is provided, append it to the URL
+  if (args.node_id) {
+    const urlObj = new URL(figmaUrl)
+    urlObj.searchParams.set("node-id", args.node_id)
+    figmaUrl = urlObj.toString()
+  }
+
+  // Build embed iframe URL
+  const embedParams = new URLSearchParams({
+    embed_host: "docs-platform",
+    url: figmaUrl,
+  })
+
+  if (embedApiKey) {
+    embedParams.set("api_key", embedApiKey)
+  }
+
+  const embedUrl = `https://www.figma.com/embed?${embedParams.toString()}`
+
+  const width = args.width || "100%"
+  const height = args.height || "450"
+
+  // Generate both HTML iframe and markdown-friendly version
+  const iframe = `<iframe src="${embedUrl}" width="${width}" height="${height}" style="border: 1px solid rgba(0, 0, 0, 0.1);" allowfullscreen></iframe>`
+
+  return {
+    success: true,
+    result: {
+      embedUrl,
+      iframe,
+      markdown: `\n${iframe}\n`,
+      message: `Created Figma embed. You can insert the iframe HTML into a documentation page using docs_write_page. The embed will be interactive - users can pan, zoom, and inspect the design.`,
+    },
+  }
+}
+
 async function figmaGetStyles(
   ctx: ExecutorContext,
   args: { file_key: string }
@@ -535,6 +584,8 @@ export async function executeTool(
       return figmaGetStyles(ctx, args as { file_key: string })
     case "figma_get_images":
       return figmaGetImages(ctx, args as { file_key: string; node_ids: string[]; scale?: number })
+    case "figma_create_embed":
+      return figmaCreateEmbed(args as { url: string; node_id?: string; width?: string; height?: string })
 
     // Document tools
     case "docs_list_pages":
