@@ -633,7 +633,7 @@ function DesignPageContent({ teamSlug }: { teamSlug: string }) {
                     ? "Describe your design (click Figma icon to load tokens)..."
                     : "Describe your design..."
               }
-              className="w-[500px] bg-transparent text-sm outline-none px-2 resize-none min-h-[36px] max-h-[200px] py-2"
+              className="w-[500px] bg-transparent text-sm outline-none px-2 resize-none max-h-[200px] py-2"
               rows={1}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {

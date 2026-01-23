@@ -637,7 +637,7 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
                       ? "Ask AI to write (click Figma to load tokens)..."
                       : "Ask AI to write..."
                 }
-                className="w-[500px] bg-transparent text-sm outline-none px-2 resize-none min-h-[36px] max-h-[200px] py-2"
+                className="w-[500px] bg-transparent text-sm outline-none px-2 resize-none max-h-[200px] py-2"
                 rows={1}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
