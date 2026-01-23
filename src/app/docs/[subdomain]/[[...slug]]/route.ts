@@ -1,66 +1,58 @@
-import { NextResponse } from "next/server"
-import { getFileUrl, listSiteFiles } from "@/lib/static-generator/blob"
+import { NextRequest, NextResponse } from "next/server"
+import { list } from "@vercel/blob"
+
+export const dynamic = "force-dynamic"
 
 export async function GET(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ subdomain: string; slug?: string[] }> }
 ) {
   const { subdomain, slug } = await params
 
   // Determine the file path
-  let path = slug?.join("/") || "index.html"
-
-  // If path doesn't have an extension, assume it's a directory and look for index.html
-  if (!path.includes(".")) {
-    path = path.endsWith("/") ? `${path}index.html` : `${path}/index.html`
-  }
+  const filePath = slug?.length ? slug.join("/") + ".html" : "index.html"
+  const prefix = "sites/" + subdomain + "/"
 
   try {
-    // Get the blob URL for this file
-    const blobUrl = await getFileUrl(subdomain, path)
+    // List blobs to find the matching file
+    const { blobs } = await list({ prefix })
 
-    if (!blobUrl) {
-      // Try without the trailing /index.html for root paths
-      if (path === "index.html") {
-        const files = await listSiteFiles(subdomain)
-        if (files.length === 0) {
-          return NextResponse.json(
-            { error: "Site not found" },
-            { status: 404 }
-          )
-        }
-      }
-
-      return NextResponse.json(
-        { error: "Page not found" },
+    if (blobs.length === 0) {
+      return new NextResponse(
+        "Site not published yet. Go to the Design tab to publish your documentation.",
         { status: 404 }
       )
     }
 
-    // Fetch the content from Vercel Blob
-    const response = await fetch(blobUrl)
+    // Find the requested file
+    const targetPath = prefix + filePath
+    let blob = blobs.find((b) => b.pathname === targetPath)
 
-    if (!response.ok) {
-      return NextResponse.json(
-        { error: "Failed to fetch content" },
-        { status: 500 }
-      )
+    // If requesting index.html, redirect to first actual page (skip the meta refresh)
+    if (!blob || filePath === "index.html") {
+      const firstPage = blobs.find((b) => b.pathname.endsWith(".html") && !b.pathname.endsWith("index.html"))
+      if (firstPage) {
+        const pageName = firstPage.pathname.replace(prefix, "").replace(".html", "")
+        return NextResponse.redirect(new URL("/docs/" + subdomain + "/" + pageName, request.url))
+      }
     }
 
+    if (!blob) {
+      return new NextResponse("Page not found", { status: 404 })
+    }
+
+    // Fetch and return the content
+    const response = await fetch(blob.url)
     const content = await response.text()
-    const contentType = response.headers.get("content-type") || "text/html"
 
     return new NextResponse(content, {
       headers: {
-        "Content-Type": contentType,
-        "Cache-Control": "public, max-age=3600, s-maxage=86400",
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-cache",
       },
     })
   } catch (error) {
     console.error("Error serving docs:", error)
-    return NextResponse.json(
-      { error: "Something went wrong" },
-      { status: 500 }
-    )
+    return new NextResponse("Error loading documentation", { status: 500 })
   }
 }

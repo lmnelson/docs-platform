@@ -1,8 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
-import { Check, ChevronsUpDown, PlusCircle } from "lucide-react"
+import { useRouter, usePathname } from "next/navigation"
+import Link from "next/link"
+import { Check, ChevronsUpDown, PlusCircle, Settings } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
@@ -31,14 +32,19 @@ type Team = {
 
 interface TeamSelectorProps {
   teams: Team[]
-  currentTeam?: Team
 }
 
-export function TeamSelector({ teams, currentTeam }: TeamSelectorProps) {
+export function TeamSelector({ teams }: TeamSelectorProps) {
   const router = useRouter()
+  const pathname = usePathname()
   const [open, setOpen] = React.useState(false)
   const [showNewTeamDialog, setShowNewTeamDialog] = React.useState(false)
   const [isLoading, setIsLoading] = React.useState(false)
+
+  // Determine current team from URL path
+  const pathSegments = pathname.split("/").filter(Boolean)
+  const currentTeamSlug = pathSegments[0]
+  const currentTeam = teams.find((t) => t.slug === currentTeamSlug)
 
   async function handleCreateTeam(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -69,50 +75,60 @@ export function TeamSelector({ teams, currentTeam }: TeamSelectorProps) {
 
   return (
     <>
-      <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            className="w-[200px] justify-between"
-          >
-            {currentTeam?.name || "Select team..."}
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-[200px] p-0">
-          {teams.map((team) => (
+      <div className="flex items-center gap-1">
+        <DropdownMenu open={open} onOpenChange={setOpen}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              role="combobox"
+              aria-expanded={open}
+              className="w-[180px] justify-between"
+            >
+              {currentTeam?.name || "Select team..."}
+              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-[180px] p-0">
+            {teams.map((team) => (
+              <DropdownMenuItem
+                key={team.id}
+                onSelect={() => {
+                  router.push(`/${team.slug}`)
+                  setOpen(false)
+                }}
+                className="cursor-pointer"
+              >
+                <Check
+                  className={cn(
+                    "mr-2 h-4 w-4",
+                    currentTeam?.id === team.id ? "opacity-100" : "opacity-0"
+                  )}
+                />
+                {team.name}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
             <DropdownMenuItem
-              key={team.id}
               onSelect={() => {
-                router.push(`/${team.slug}`)
                 setOpen(false)
+                setShowNewTeamDialog(true)
               }}
               className="cursor-pointer"
             >
-              <Check
-                className={cn(
-                  "mr-2 h-4 w-4",
-                  currentTeam?.id === team.id ? "opacity-100" : "opacity-0"
-                )}
-              />
-              {team.name}
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Create Team
             </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onSelect={() => {
-              setOpen(false)
-              setShowNewTeamDialog(true)
-            }}
-            className="cursor-pointer"
-          >
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Create Team
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {currentTeam && (
+          <Link href={`/${currentTeam.slug}/settings/team`}>
+            <Button variant="ghost" size="icon" className="h-9 w-9">
+              <Settings className="h-4 w-4" />
+            </Button>
+          </Link>
+        )}
+      </div>
 
       <Dialog open={showNewTeamDialog} onOpenChange={setShowNewTeamDialog}>
         <DialogContent>

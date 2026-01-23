@@ -100,11 +100,8 @@ export async function publishSite(
  * Get the public URL for a team's documentation site
  */
 export function getSiteUrl(subdomain: string): string {
-  // In production with custom domain, this would be:
-  // return `https://${subdomain}.${process.env.NEXT_PUBLIC_DOCS_DOMAIN}`
-
-  // For now, serve through our app route
-  return `${process.env.NEXT_PUBLIC_APP_URL}/docs/${subdomain}`
+  // Use relative URL so it works on any port
+  return `/docs/${subdomain}`
 }
 
 /**

@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { TeamSelector } from "@/components/nav/team-selector"
 import { UserNav } from "@/components/nav/user-nav"
+import { MainTabs } from "@/components/nav/main-tabs"
 
 export default async function DashboardLayout({
   children,
@@ -39,16 +40,17 @@ export default async function DashboardLayout({
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="flex h-14 items-center px-4">
-          <Link href="/" className="mr-6 flex items-center space-x-2">
+          <Link href="/" className="flex items-center space-x-2 mr-6">
             <span className="font-bold">Docs Platform</span>
           </Link>
-          <TeamSelector teams={teams} />
+          <MainTabs />
           <div className="ml-auto flex items-center space-x-4">
+            <TeamSelector teams={teams} />
             <UserNav />
           </div>
         </div>
       </header>
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 flex flex-col">{children}</main>
     </div>
   )
 }
