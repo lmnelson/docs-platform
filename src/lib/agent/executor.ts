@@ -624,7 +624,7 @@ async function siteCreateTemplate(
         description: args.description,
         type: args.type,
         code: args.code,
-        props: args.props || {},
+        props: (args.props || {}) as object,
         teamId: ctx.teamId,
       },
     })
@@ -730,7 +730,7 @@ async function siteUpdateTemplate(
       data: {
         ...(args.code ? { code: args.code } : {}),
         ...(args.description ? { description: args.description } : {}),
-        ...(args.props ? { props: args.props } : {}),
+        ...(args.props ? { props: args.props as object } : {}),
       },
     })
 
