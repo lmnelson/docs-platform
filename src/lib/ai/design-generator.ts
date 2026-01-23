@@ -1,10 +1,18 @@
 import { getProvider, type AIProviderType } from './providers'
 import { type ThemeConfig, defaultTheme, isValidTheme } from '../theme/types'
 
+export interface FigmaTokens {
+  colors?: Record<string, { value: string; description?: string }>
+  typography?: Record<string, { value: string; description?: string }>
+  spacing?: Record<string, { value: string; description?: string }>
+  raw?: unknown
+}
+
 export interface DesignGenerationOptions {
   prompt: string
   provider: AIProviderType
   currentTheme?: Partial<ThemeConfig> | null
+  figmaTokens?: FigmaTokens | null
 }
 
 export interface DesignGenerationResult {
@@ -51,6 +59,7 @@ Guidelines:
 3. Optimize for documentation readability
 4. For dark themes, invert the color scheme appropriately
 5. All color values must be valid hex colors (e.g., "#0f172a")
+6. When Figma design tokens are provided, use them as the foundation for your theme - map Figma colors to appropriate theme colors, use Figma typography values, etc.
 
 Respond with a JSON object containing:
 {
@@ -63,20 +72,34 @@ Do not include any markdown formatting or code blocks. Output only the raw JSON.
 export async function generateDesign(
   options: DesignGenerationOptions
 ): Promise<DesignGenerationResult> {
-  const { prompt, provider: providerType, currentTheme } = options
+  const { prompt, provider: providerType, currentTheme, figmaTokens } = options
 
   const provider = getProvider(providerType)
 
-  const userPrompt = currentTheme
-    ? `Current theme configuration:
+  let userPrompt = ''
+
+  // Add Figma tokens context if available
+  if (figmaTokens) {
+    userPrompt += `Figma Design Tokens:
+${JSON.stringify(figmaTokens, null, 2)}
+
+Use these design tokens as the foundation for generating the theme. Map the Figma colors, typography, and spacing values to the appropriate theme properties.
+
+`
+  }
+
+  if (currentTheme) {
+    userPrompt += `Current theme configuration:
 ${JSON.stringify(currentTheme, null, 2)}
 
 User request: ${prompt}
 
 Generate an updated theme configuration based on the user's request while preserving any unrelated settings.`
-    : `User request: ${prompt}
+  } else {
+    userPrompt += `User request: ${prompt}
 
 Generate a complete theme configuration based on the user's requirements.`
+  }
 
   const result = await provider.generateText({
     prompt: userPrompt,

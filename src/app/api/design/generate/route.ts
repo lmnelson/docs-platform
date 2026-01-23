@@ -3,15 +3,28 @@ import { getServerSession } from "next-auth"
 import { z } from "zod"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
-import { generateDesign } from "@/lib/ai/design-generator"
+import { generateDesign, type FigmaTokens } from "@/lib/ai/design-generator"
 import { getAvailableProviders } from "@/lib/ai/providers"
 import type { ThemeConfig } from "@/lib/theme/types"
+
+const tokenValueSchema = z.object({
+  value: z.string(),
+  description: z.string().optional(),
+})
+
+const figmaTokensSchema = z.object({
+  colors: z.record(z.string(), tokenValueSchema).optional(),
+  typography: z.record(z.string(), tokenValueSchema).optional(),
+  spacing: z.record(z.string(), tokenValueSchema).optional(),
+  raw: z.unknown().optional(),
+}).optional().nullable()
 
 const generateSchema = z.object({
   teamSlug: z.string(),
   prompt: z.string().min(1, "Prompt is required"),
   provider: z.enum(["anthropic", "gemini"]),
   applyAsDraft: z.boolean().optional().default(true),
+  figmaTokens: figmaTokensSchema,
 })
 
 export async function POST(request: Request) {
@@ -22,7 +35,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { teamSlug, prompt, provider, applyAsDraft } = generateSchema.parse(body)
+    const { teamSlug, prompt, provider, applyAsDraft, figmaTokens } = generateSchema.parse(body)
 
     // Verify provider is available
     const available = getAvailableProviders()
@@ -58,6 +71,7 @@ export async function POST(request: Request) {
       prompt,
       provider,
       currentTheme,
+      figmaTokens: figmaTokens as FigmaTokens | null | undefined,
     })
 
     // Store as draft theme if requested
