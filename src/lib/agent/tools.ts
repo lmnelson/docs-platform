@@ -81,6 +81,29 @@ export const figmaTools: ToolDefinition[] = [
       required: ["file_key"],
     },
   },
+  {
+    name: "figma_get_images",
+    description: "Get rendered images (PNG) of specific nodes/components from a Figma file. Returns URLs to the rendered images. Use figma_get_file first to find node IDs of components you want to render.",
+    input_schema: {
+      type: "object",
+      properties: {
+        file_key: {
+          type: "string",
+          description: "The Figma file key",
+        },
+        node_ids: {
+          type: "array",
+          items: { type: "string" },
+          description: "Array of node IDs to render (e.g., ['1:2', '3:4']). Get these from figma_get_file.",
+        },
+        scale: {
+          type: "number",
+          description: "Image scale (1-4). Default is 2 for retina quality.",
+        },
+      },
+      required: ["file_key", "node_ids"],
+    },
+  },
 ]
 
 export const documentTools: ToolDefinition[] = [

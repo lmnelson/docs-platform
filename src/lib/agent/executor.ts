@@ -130,7 +130,7 @@ async function figmaGetFile(
 
   try {
     const response = await fetch(
-      `https://api.figma.com/v1/files/${args.file_key}?depth=2`,
+      `https://api.figma.com/v1/files/${args.file_key}?depth=3`,
       { headers: { Authorization: `Bearer ${token}` } }
     )
 
@@ -140,14 +140,14 @@ async function figmaGetFile(
 
     const data = await response.json()
 
-    // Extract useful summary
-    const components: string[] = []
-    const traverseNodes = (node: { name: string; type: string; children?: unknown[] }) => {
-      if (node.type === "COMPONENT" || node.type === "COMPONENT_SET") {
-        components.push(node.name)
+    // Extract components with their IDs
+    const components: Array<{ id: string; name: string; type: string }> = []
+    const traverseNodes = (node: { id: string; name: string; type: string; children?: unknown[] }) => {
+      if (node.type === "COMPONENT" || node.type === "COMPONENT_SET" || node.type === "FRAME") {
+        components.push({ id: node.id, name: node.name, type: node.type })
       }
       if (node.children) {
-        (node.children as { name: string; type: string; children?: unknown[] }[]).forEach(traverseNodes)
+        (node.children as { id: string; name: string; type: string; children?: unknown[] }[]).forEach(traverseNodes)
       }
     }
 
@@ -161,9 +161,12 @@ async function figmaGetFile(
         name: data.name,
         lastModified: data.lastModified,
         version: data.version,
-        components: components.slice(0, 50), // Limit for context size
+        components: components.slice(0, 50), // Includes id, name, type
         styles: Object.keys(data.styles || {}).length,
-        pages: data.document?.children?.map((p: { name: string }) => p.name) || [],
+        pages: data.document?.children?.map((p: { id: string; name: string }) => ({
+          id: p.id,
+          name: p.name
+        })) || [],
       },
     }
   } catch (error) {
@@ -228,6 +231,56 @@ async function figmaGetVariables(
       result: {
         collections: Object.values(collections).map((c: unknown) => (c as { name: string }).name),
         ...parsed,
+      },
+    }
+  } catch (error) {
+    return { success: false, error: String(error) }
+  }
+}
+
+async function figmaGetImages(
+  ctx: ExecutorContext,
+  args: { file_key: string; node_ids: string[]; scale?: number }
+): Promise<ToolResult> {
+  const token = await getFigmaAccessToken(ctx.teamId)
+  if (!token) {
+    return { success: false, error: "Figma not connected" }
+  }
+
+  if (!args.node_ids || args.node_ids.length === 0) {
+    return { success: false, error: "No node IDs provided" }
+  }
+
+  try {
+    const scale = args.scale || 2
+    const nodeIds = args.node_ids.join(",")
+
+    const response = await fetch(
+      `https://api.figma.com/v1/images/${args.file_key}?ids=${encodeURIComponent(nodeIds)}&scale=${scale}&format=png`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    )
+
+    if (!response.ok) {
+      return { success: false, error: `Figma API error: ${response.status}` }
+    }
+
+    const data = await response.json()
+
+    if (data.err) {
+      return { success: false, error: data.err }
+    }
+
+    // Return image URLs mapped to node IDs
+    const images = Object.entries(data.images || {}).map(([nodeId, url]) => ({
+      nodeId,
+      url,
+    }))
+
+    return {
+      success: true,
+      result: {
+        images,
+        message: `Generated ${images.length} image(s). You can use these URLs in markdown like: ![Component Name](url)`,
       },
     }
   } catch (error) {
@@ -480,6 +533,8 @@ export async function executeTool(
       return figmaGetVariables(ctx, args as { file_key: string })
     case "figma_get_styles":
       return figmaGetStyles(ctx, args as { file_key: string })
+    case "figma_get_images":
+      return figmaGetImages(ctx, args as { file_key: string; node_ids: string[]; scale?: number })
 
     // Document tools
     case "docs_list_pages":
