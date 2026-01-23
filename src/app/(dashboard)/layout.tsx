@@ -6,6 +6,7 @@ import { db } from "@/lib/db"
 import { TeamSelector } from "@/components/nav/team-selector"
 import { UserNav } from "@/components/nav/user-nav"
 import { MainTabs } from "@/components/nav/main-tabs"
+import { AgentProvider } from "@/components/agent/agent-provider"
 
 export default async function DashboardLayout({
   children,
@@ -50,7 +51,9 @@ export default async function DashboardLayout({
           </div>
         </div>
       </header>
-      <main className="flex-1 flex flex-col">{children}</main>
+      <main className="flex-1 flex flex-col">
+        <AgentProvider>{children}</AgentProvider>
+      </main>
     </div>
   )
 }

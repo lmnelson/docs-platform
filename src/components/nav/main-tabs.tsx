@@ -2,14 +2,13 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LayoutDashboard, FileText, Palette, Bot } from "lucide-react"
+import { LayoutDashboard, FileText, Palette } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const tabs = [
   { name: "Dashboard", href: "", icon: LayoutDashboard },
   { name: "Write", href: "/write", icon: FileText },
   { name: "Design", href: "/design", icon: Palette },
-  { name: "Agent", href: "/agent", icon: Bot },
 ]
 
 export function MainTabs() {
