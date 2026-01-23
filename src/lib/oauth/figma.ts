@@ -17,7 +17,7 @@ export function getFigmaAuthUrl(state: string, redirectUri: string): string {
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
-    scope: "file_read",
+    scope: "current_user:read,file_content:read,library_assets:read,library_content:read,team_library_content:read,file_dev_resources:read,file_dev_resources:write,projects:read",
     state,
     response_type: "code",
   })
