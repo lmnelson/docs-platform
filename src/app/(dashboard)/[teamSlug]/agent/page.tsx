@@ -308,7 +308,7 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="Ask the agent to do something..."
-              className="w-96 bg-transparent text-sm outline-none px-2 resize-none min-h-[36px] max-h-[200px] py-2"
+              className="w-[500px] bg-transparent text-sm outline-none px-2 resize-none min-h-[36px] max-h-[200px] py-2"
               rows={1}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
