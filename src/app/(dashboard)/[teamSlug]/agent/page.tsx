@@ -1,9 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { Loader2, Send, Bot, Wrench, MessageSquare, CheckCircle, AlertCircle, Plus, History } from "lucide-react"
+import { Loader2, Send, Bot, Wrench, MessageSquare, CheckCircle, AlertCircle, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
 import { cn } from "@/lib/utils"
 
@@ -150,13 +149,13 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
   function getStepIcon(type: AgentStep["type"]) {
     switch (type) {
       case "thinking":
-        return <MessageSquare className="h-4 w-4 text-blue-500" />
+        return <MessageSquare className="h-3 w-3 shrink-0" />
       case "tool_call":
-        return <Wrench className="h-4 w-4 text-amber-500" />
+        return <Wrench className="h-3 w-3 shrink-0" />
       case "tool_result":
-        return <CheckCircle className="h-4 w-4 text-green-500" />
+        return <CheckCircle className="h-3 w-3 shrink-0" />
       case "response":
-        return <Bot className="h-4 w-4 text-purple-500" />
+        return <Bot className="h-3 w-3 shrink-0" />
     }
   }
 
@@ -165,158 +164,152 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
       case "thinking":
         return "Thinking"
       case "tool_call":
-        return `Tool: ${step.toolName}`
+        return step.toolName
       case "tool_result":
-        return `Result: ${step.toolName}`
+        return `${step.toolName} result`
       case "response":
         return "Response"
     }
   }
 
+  if (isLoadingSessions) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
   return (
     <div className="h-[calc(100vh-3.5rem)] flex">
-      {/* Sessions Sidebar */}
-      <aside className="w-64 border-r bg-muted/30 flex flex-col">
-        <div className="p-3 border-b">
-          <Button
-            onClick={startNewSession}
-            variant="outline"
-            size="sm"
-            className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            New Chat
-          </Button>
+      {/* Left Column - Session List */}
+      <aside className="w-[300px] shrink-0 p-4 overflow-y-auto">
+        <Button
+          onClick={startNewSession}
+          size="sm"
+          variant="outline"
+          className="w-full mb-4"
+        >
+          <Plus className="h-3 w-3 mr-1" />
+          New Chat
+        </Button>
+        <div className="space-y-1">
+          {sessions.map((session) => (
+            <button
+              key={session.id}
+              onClick={() => {
+                setCurrentSessionId(session.id)
+                setResult(null)
+              }}
+              className={cn(
+                "w-full flex items-center gap-2 px-2 py-1.5 rounded text-sm text-left transition-colors",
+                currentSessionId === session.id
+                  ? "bg-blue-50 text-blue-700 font-medium"
+                  : "text-muted-foreground hover:bg-muted"
+              )}
+            >
+              <Bot className="h-3 w-3 shrink-0" />
+              <span className="truncate">{session.title || "Untitled"}</span>
+            </button>
+          ))}
         </div>
-        <div className="flex-1 overflow-y-auto p-2">
-          {isLoadingSessions ? (
-            <div className="flex justify-center p-4">
-              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-            </div>
-          ) : sessions.length === 0 ? (
-            <p className="text-xs text-muted-foreground text-center p-4">
-              No conversations yet
-            </p>
-          ) : (
-            <div className="space-y-1">
-              {sessions.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => {
-                    setCurrentSessionId(s.id)
-                    setResult(null)
-                  }}
-                  className={cn(
-                    "w-full text-left px-3 py-2 rounded-md text-sm truncate transition-colors",
-                    currentSessionId === s.id
-                      ? "bg-primary text-primary-foreground"
-                      : "text-foreground hover:bg-muted"
-                  )}
-                >
-                  {s.title || "Untitled"}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        {sessions.length === 0 && (
+          <p className="text-xs text-muted-foreground text-center py-4">
+            No conversations yet
+          </p>
+        )}
       </aside>
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col">
-        {/* Header */}
-        <div className="border-b p-4 bg-muted/30">
-          <div className="max-w-4xl mx-auto">
-            <h1 className="text-lg font-semibold flex items-center gap-2">
-              <Bot className="h-5 w-5" />
-              Agent Mode
-              {currentSessionId && (
-                <span className="text-sm font-normal text-muted-foreground">
-                  — {sessions.find(s => s.id === currentSessionId)?.title || "Chat"}
-                </span>
+      {/* Center Column - Chat */}
+      <div className="flex-1 overflow-y-auto py-8 px-6">
+        <div className="max-w-[700px] mx-auto">
+          {result?.steps && result.steps.length > 0 ? (
+            <div className="space-y-4">
+              {result.steps.map((step, i) => (
+                <div key={i} className="group">
+                  <div className="flex items-center gap-2 mb-1">
+                    {getStepIcon(step.type)}
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {getStepLabel(step)}
+                    </span>
+                  </div>
+
+                  {step.type === "tool_call" && step.toolInput && (
+                    <pre className="text-xs bg-muted rounded p-2 overflow-x-auto mb-2 text-muted-foreground">
+                      {JSON.stringify(step.toolInput, null, 2)}
+                    </pre>
+                  )}
+
+                  <div className={cn(
+                    "text-sm whitespace-pre-wrap",
+                    step.type === "response" && "text-foreground",
+                    step.type === "thinking" && "text-muted-foreground",
+                    step.type === "tool_result" && "text-xs text-muted-foreground bg-muted rounded p-2 overflow-x-auto"
+                  )}>
+                    {step.content.length > 2000 && step.type === "tool_result"
+                      ? step.content.slice(0, 2000) + "..."
+                      : step.content}
+                  </div>
+                </div>
+              ))}
+
+              {result && !isRunning && (
+                <div className="flex items-center gap-2 pt-4 border-t">
+                  {result.success ? (
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4 text-red-500" />
+                  )}
+                  <span className="text-sm text-muted-foreground">
+                    {result.success ? "Completed" : result.error || "Failed"}
+                  </span>
+                </div>
               )}
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Give Claude a task and it will autonomously explore Figma, write documentation, and update designs.
-            </p>
-          </div>
-        </div>
 
-        {/* Steps Display */}
-        <div className="flex-1 overflow-y-auto p-4">
-          <div className="max-w-4xl mx-auto space-y-3">
-          {result?.steps.map((step, i) => (
-            <div
-              key={i}
-              className="rounded-lg border bg-muted/50 p-4"
-            >
-              <div className="flex items-center gap-2 mb-2">
-                {getStepIcon(step.type)}
-                <span className="text-sm font-medium text-foreground">{getStepLabel(step)}</span>
-              </div>
-
-              {step.type === "tool_call" && step.toolInput && (
-                <pre className="text-xs bg-muted rounded p-2 overflow-x-auto mb-2 text-foreground">
-                  {JSON.stringify(step.toolInput, null, 2)}
-                </pre>
-              )}
-
-              <div className="text-sm whitespace-pre-wrap text-foreground">
-                {step.content.length > 2000
-                  ? step.content.slice(0, 2000) + "..."
-                  : step.content}
+              <div ref={stepsEndRef} />
+            </div>
+          ) : (
+            <div className="flex items-center justify-center h-[500px]">
+              <div className="text-center">
+                <Bot className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <h2 className="text-xl font-semibold mb-2">
+                  {currentSessionId ? "Continue the conversation" : "Start a new task"}
+                </h2>
+                <p className="text-muted-foreground mb-4 max-w-md">
+                  Ask the agent to explore Figma, write documentation, or update your site's design theme.
+                </p>
               </div>
             </div>
-          ))}
+          )}
 
           {isRunning && (
-            <div className="flex items-center gap-2 text-muted-foreground p-4">
+            <div className="flex items-center gap-2 text-muted-foreground py-4">
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Agent is working...</span>
+              <span className="text-sm">Agent is working...</span>
             </div>
           )}
-
-          {result && !isRunning && (
-            <div className="rounded-lg border bg-muted p-4">
-              <div className="flex items-center gap-2">
-                {result.success ? (
-                  <CheckCircle className="h-5 w-5 text-green-500" />
-                ) : (
-                  <AlertCircle className="h-5 w-5 text-red-500" />
-                )}
-                <span className="font-medium text-foreground">
-                  {result.success ? "Task completed" : "Task failed"}
-                </span>
-              </div>
-              {result.error && (
-                <p className="text-sm text-muted-foreground mt-1">{result.error}</p>
-              )}
-            </div>
-          )}
-
-          <div ref={stepsEndRef} />
         </div>
-      </div>
 
-      {/* Input Area */}
-      <div className="border-t p-4 bg-background">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex gap-2">
-            <Textarea
+        {/* AI Input Bar - Fixed at bottom center */}
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2">
+          <div className="flex items-center gap-2 bg-background border rounded-lg shadow-lg p-2">
+            <input
+              type="text"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Describe what you want the agent to do... (e.g., 'Document the design system from my Figma file abc123' or 'Create a theme based on the colors in my Figma')"
-              className="min-h-[80px] resize-none"
+              placeholder="Ask the agent to do something..."
+              className="w-96 bg-transparent text-sm outline-none px-2"
               onKeyDown={(e) => {
-                if (e.key === "Enter" && e.metaKey) {
+                if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault()
                   handleSubmit()
                 }
               }}
             />
             <Button
+              size="sm"
               onClick={handleSubmit}
               disabled={isRunning || !prompt.trim()}
-              className="self-end"
             >
               {isRunning ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -325,12 +318,30 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
               )}
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground mt-2">
-            Press ⌘+Enter to submit
-          </p>
         </div>
       </div>
-      </div>
+
+      {/* Right Column - Info */}
+      <aside className="w-[300px] shrink-0 p-4">
+        <div className="text-sm text-muted-foreground space-y-4">
+          <div>
+            <h3 className="font-medium text-foreground mb-1">Available Tools</h3>
+            <ul className="text-xs space-y-1">
+              <li>• Explore Figma files & tokens</li>
+              <li>• Read & write documentation</li>
+              <li>• Update site theme</li>
+            </ul>
+          </div>
+          <div>
+            <h3 className="font-medium text-foreground mb-1">Example prompts</h3>
+            <ul className="text-xs space-y-1">
+              <li>"Document the colors from figma.com/file/abc123"</li>
+              <li>"List all my documentation pages"</li>
+              <li>"Create a dark theme for the site"</li>
+            </ul>
+          </div>
+        </div>
+      </aside>
     </div>
   )
 }
