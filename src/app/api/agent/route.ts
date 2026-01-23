@@ -8,7 +8,7 @@ import { runAgent } from "@/lib/agent/runner"
 const requestSchema = z.object({
   teamSlug: z.string(),
   prompt: z.string().min(1, "Prompt is required"),
-  sessionId: z.string().optional(),
+  sessionId: z.string().nullish(),
 })
 
 export async function GET(request: Request) {
