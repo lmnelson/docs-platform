@@ -30,7 +30,8 @@ export async function GET(request: Request) {
     }
 
     const integrations = [
-      { type: "FIGMA", connected: team.integrations.some((i) => i.type === "FIGMA") },
+      { type: "FIGMA", config: { connected: team.integrations.some((i) => i.type === "FIGMA") } },
+      { type: "GITHUB", config: { connected: team.integrations.some((i) => i.type === "GITHUB") } },
     ]
 
     return NextResponse.json({ integrations })
