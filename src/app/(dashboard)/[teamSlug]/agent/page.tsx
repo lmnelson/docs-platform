@@ -44,6 +44,16 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
   const [currentSessionId, setCurrentSessionId] = React.useState<string | null>(null)
   const [isLoadingSessions, setIsLoadingSessions] = React.useState(true)
   const stepsEndRef = React.useRef<HTMLDivElement>(null)
+  const textareaRef = React.useRef<HTMLTextAreaElement>(null)
+
+  // Auto-resize textarea
+  React.useEffect(() => {
+    const textarea = textareaRef.current
+    if (textarea) {
+      textarea.style.height = 'auto'
+      textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`
+    }
+  }, [prompt])
 
   // Load sessions on mount
   React.useEffect(() => {
@@ -292,13 +302,14 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
 
         {/* AI Input Bar - Fixed at bottom center */}
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2">
-          <div className="flex items-center gap-2 bg-background border rounded-lg shadow-lg p-2">
-            <input
-              type="text"
+          <div className="flex items-end gap-2 bg-background border rounded-lg shadow-lg p-2">
+            <textarea
+              ref={textareaRef}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="Ask the agent to do something..."
-              className="w-96 bg-transparent text-sm outline-none px-2"
+              className="w-96 bg-transparent text-sm outline-none px-2 resize-none min-h-[36px] max-h-[200px] py-2"
+              rows={1}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault()
@@ -310,6 +321,7 @@ function AgentPageContent({ teamSlug }: { teamSlug: string }) {
               size="sm"
               onClick={handleSubmit}
               disabled={isRunning || !prompt.trim()}
+              className="mb-1"
             >
               {isRunning ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

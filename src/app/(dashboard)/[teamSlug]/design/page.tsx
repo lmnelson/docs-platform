@@ -77,6 +77,16 @@ function DesignPageContent({ teamSlug }: { teamSlug: string }) {
   const [figmaFileUrl, setFigmaFileUrl] = React.useState("")
   const [isLoadingTokens, setIsLoadingTokens] = React.useState(false)
   const [showTokensPanel, setShowTokensPanel] = React.useState(false)
+  const designTextareaRef = React.useRef<HTMLTextAreaElement>(null)
+
+  // Auto-resize design textarea
+  React.useEffect(() => {
+    const textarea = designTextareaRef.current
+    if (textarea) {
+      textarea.style.height = 'auto'
+      textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`
+    }
+  }, [designPrompt])
 
   // Fetch publish status, design config, and integrations
   React.useEffect(() => {
@@ -550,10 +560,10 @@ function DesignPageContent({ teamSlug }: { teamSlug: string }) {
             </div>
           )}
 
-          <div className="flex items-center gap-2 bg-background border rounded-lg shadow-lg p-2">
+          <div className="flex items-end gap-2 bg-background border rounded-lg shadow-lg p-2">
             {/* Provider Select */}
             {availableProviders.length > 0 && (
-              <div className="relative">
+              <div className="relative mb-1">
                 <button
                   onClick={() => setShowProviderMenu(!showProviderMenu)}
                   className="flex items-center gap-1 px-2 py-1.5 text-sm border rounded-md hover:bg-muted transition-colors"
@@ -594,7 +604,7 @@ function DesignPageContent({ teamSlug }: { teamSlug: string }) {
               <button
                 onClick={() => setShowTokensPanel(!showTokensPanel)}
                 className={cn(
-                  "flex items-center px-2 py-1 rounded hover:bg-muted transition-colors",
+                  "flex items-center px-2 py-1 rounded hover:bg-muted transition-colors mb-1",
                   figmaTokens && "bg-muted"
                 )}
                 title={figmaTokens ? "Figma tokens loaded - click to manage" : "Load Figma tokens"}
@@ -612,8 +622,8 @@ function DesignPageContent({ teamSlug }: { teamSlug: string }) {
               </button>
             )}
 
-            <input
-              type="text"
+            <textarea
+              ref={designTextareaRef}
               value={designPrompt}
               onChange={(e) => setDesignPrompt(e.target.value)}
               placeholder={
@@ -623,9 +633,10 @@ function DesignPageContent({ teamSlug }: { teamSlug: string }) {
                     ? "Describe your design (click Figma icon to load tokens)..."
                     : "Describe your design..."
               }
-              className="flex-1 bg-transparent text-sm outline-none px-2"
+              className="flex-1 bg-transparent text-sm outline-none px-2 resize-none min-h-[36px] max-h-[200px] py-2"
+              rows={1}
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
+                if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault()
                   handleDesignSubmit()
                 }
@@ -636,6 +647,7 @@ function DesignPageContent({ teamSlug }: { teamSlug: string }) {
               size="sm"
               onClick={handleDesignSubmit}
               disabled={isGenerating || !designPrompt.trim() || availableProviders.length === 0}
+              className="mb-1"
             >
               {isGenerating ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

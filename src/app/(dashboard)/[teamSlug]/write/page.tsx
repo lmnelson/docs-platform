@@ -70,6 +70,16 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
   const [figmaFileUrl, setFigmaFileUrl] = React.useState("")
   const [isLoadingTokens, setIsLoadingTokens] = React.useState(false)
   const [showTokensPanel, setShowTokensPanel] = React.useState(false)
+  const aiTextareaRef = React.useRef<HTMLTextAreaElement>(null)
+
+  // Auto-resize AI textarea
+  React.useEffect(() => {
+    const textarea = aiTextareaRef.current
+    if (textarea) {
+      textarea.style.height = 'auto'
+      textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`
+    }
+  }, [aiPrompt])
 
   // Fetch AI providers and integrations
   React.useEffect(() => {
@@ -557,8 +567,8 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
               </div>
             )}
 
-            <div className="flex items-center gap-2 bg-background border rounded-lg shadow-lg p-2">
-              <div className="relative">
+            <div className="flex items-end gap-2 bg-background border rounded-lg shadow-lg p-2">
+              <div className="relative mb-1">
                 <button
                   onClick={() => setShowProviderMenu(!showProviderMenu)}
                   className="flex items-center gap-1 px-2 py-1.5 text-sm border rounded-md hover:bg-muted transition-colors"
@@ -598,7 +608,7 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
                 <button
                   onClick={() => setShowTokensPanel(!showTokensPanel)}
                   className={cn(
-                    "flex items-center px-2 py-1 rounded hover:bg-muted transition-colors",
+                    "flex items-center px-2 py-1 rounded hover:bg-muted transition-colors mb-1",
                     figmaTokens && "bg-muted"
                   )}
                   title={figmaTokens ? "Figma tokens loaded - click to manage" : "Load Figma tokens"}
@@ -616,8 +626,8 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
                 </button>
               )}
 
-              <input
-                type="text"
+              <textarea
+                ref={aiTextareaRef}
                 value={aiPrompt}
                 onChange={(e) => setAiPrompt(e.target.value)}
                 placeholder={
@@ -627,9 +637,10 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
                       ? "Ask AI to write (click Figma to load tokens)..."
                       : "Ask AI to write..."
                 }
-                className="w-64 bg-transparent text-sm outline-none px-2"
+                className="w-64 bg-transparent text-sm outline-none px-2 resize-none min-h-[36px] max-h-[200px] py-2"
+                rows={1}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") {
+                  if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault()
                     handleAiGenerate()
                   }
@@ -640,6 +651,7 @@ function WritePageContent({ teamSlug }: { teamSlug: string }) {
                 size="sm"
                 onClick={handleAiGenerate}
                 disabled={isGenerating || !aiPrompt.trim()}
+                className="mb-1"
               >
                 {isGenerating ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
